@@ -12,7 +12,7 @@
     "android": {
       "package": "com.au.attendancetracker",
       "adaptiveIcon": {
-        "backgroundColor": "#0B1120",
+        "backgroundColor": "#160E08",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
