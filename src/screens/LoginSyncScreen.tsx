@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -80,16 +80,31 @@ interface LoginSyncScreenProps {
   semesters: StoredSemester[];
   selectedSessionId: string | null;
   authenticatedToday: boolean;
+  autoSyncRequestId: number;
   onSyncFinished: (sessionId: string) => Promise<void>;
+}
+
+function isLoginLandingUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.pathname === '/' || parsed.pathname === '';
+  } catch {
+    return true;
+  }
 }
 
 export function LoginSyncScreen({
   semesters,
   selectedSessionId,
   authenticatedToday,
+  autoSyncRequestId,
   onSyncFinished,
 }: LoginSyncScreenProps) {
   const webViewRef = useRef<WebViewHandle>(null);
+  const webViewLoadedRef = useRef<boolean>(false);
+  const pendingAutoSyncRef = useRef<boolean>(false);
+  const lastHandledAutoSyncIdRef = useRef<number>(0);
+  const latestUrlRef = useRef<string>(PORTAL_BASE_URL);
 
   const [currentUrl, setCurrentUrl] = useState<string>(PORTAL_BASE_URL);
   const [syncing, setSyncing] = useState<boolean>(false);
@@ -102,13 +117,26 @@ export function LoginSyncScreen({
     selectedSessionId
   );
 
-  const startSync = () => {
+  const startSync = useCallback(() => {
     setStatusBanner(null);
     setSyncing(true);
     setProgressText('Connecting to Anna University portal...');
     const chosenId = targetSessionId ?? selectedSessionId ?? undefined;
     webViewRef.current?.injectJavaScript(buildFullSyncScript(chosenId, true));
-  };
+  }, [selectedSessionId, targetSessionId]);
+
+  useEffect(() => {
+    if (
+      autoSyncRequestId > 0 &&
+      autoSyncRequestId !== lastHandledAutoSyncIdRef.current
+    ) {
+      lastHandledAutoSyncIdRef.current = autoSyncRequestId;
+      pendingAutoSyncRef.current = true;
+      if (webViewLoadedRef.current && !syncing) {
+        startSync();
+      }
+    }
+  }, [autoSyncRequestId, startSync, syncing]);
 
   const handleMessage = async (event: WebViewMessageEvent) => {
     let msg: SyncMessage;
@@ -154,6 +182,7 @@ export function LoginSyncScreen({
     }
 
     if (msg.type === 'SYNC_COMPLETE') {
+      pendingAutoSyncRef.current = false;
       const nowIso = new Date().toISOString();
       await markSemesterSynced(msg.sessionId, nowIso);
       await recordAuthenticatedSession();
@@ -175,6 +204,15 @@ export function LoginSyncScreen({
       setProgressText(null);
       if (msg.code === 'AUTH_REQUIRED') {
         await clearAuthenticatedSession();
+        if (pendingAutoSyncRef.current) {
+          setStatusBanner({
+            kind: 'info',
+            text: 'Please sign in below (including CAPTCHA). Attendance will sync automatically once logged in.',
+          });
+          return;
+        }
+      } else {
+        pendingAutoSyncRef.current = false;
       }
       setStatusBanner({
         kind: 'error',
@@ -277,9 +315,21 @@ export function LoginSyncScreen({
         <PortalWebView
           ref={webViewRef}
           source={{ uri: PORTAL_BASE_URL }}
-          onNavigationStateChange={(nav: WebViewNavigation) =>
-            setCurrentUrl(nav.url)
-          }
+          onNavigationStateChange={(nav: WebViewNavigation) => {
+            latestUrlRef.current = nav.url;
+            setCurrentUrl(nav.url);
+          }}
+          onLoadEnd={() => {
+            webViewLoadedRef.current = true;
+            if (pendingAutoSyncRef.current && !syncing) {
+              if (!isLoginLandingUrl(latestUrlRef.current)) {
+                pendingAutoSyncRef.current = false;
+                startSync();
+              } else if (autoSyncRequestId > 0) {
+                startSync();
+              }
+            }
+          }}
           onMessage={handleMessage}
           javaScriptEnabled
           domStorageEnabled

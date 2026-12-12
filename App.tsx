@@ -50,6 +50,7 @@ export default function App() {
   >([]);
   const [authenticatedToday, setAuthenticatedToday] = useState<boolean>(false);
   const [lastAuthAt, setLastAuthAt] = useState<string | null>(null);
+  const [autoSyncRequestId, setAutoSyncRequestId] = useState<number>(0);
 
   const loadOfflineData = useCallback(async (preferredSessionId?: string) => {
     const [storedSemesters, savedPrefSession, authState] = await Promise.all([
@@ -96,6 +97,7 @@ export default function App() {
           'login-sync'
       ) {
         setActiveTab('login-sync');
+        setAutoSyncRequestId((prev) => prev + 1);
       }
       if (mounted) {
         setReady(true);
@@ -110,6 +112,7 @@ export default function App() {
         ) {
           setSelectedSubject(null);
           setActiveTab('login-sync');
+          setAutoSyncRequestId((prev) => prev + 1);
         }
       }
     );
@@ -195,6 +198,7 @@ export default function App() {
                 semesters={semesters}
                 selectedSessionId={selectedSessionId}
                 authenticatedToday={authenticatedToday}
+                autoSyncRequestId={autoSyncRequestId}
                 onSyncFinished={handleSyncFinished}
               />
             ) : null}
