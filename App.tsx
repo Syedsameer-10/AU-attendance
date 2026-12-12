@@ -48,7 +48,6 @@ export default function App() {
     NormalizedAttendanceRecord[]
   >([]);
   const [authenticatedToday, setAuthenticatedToday] = useState<boolean>(false);
-  const [lastAuthAt, setLastAuthAt] = useState<string | null>(null);
   const [autoSyncRequestId, setAutoSyncRequestId] = useState<number>(0);
 
   const lastNotificationResponse = Notifications.useLastNotificationResponse();
@@ -63,7 +62,6 @@ export default function App() {
 
     setSemesters(storedSemesters);
     setAuthenticatedToday(authState.authenticatedToday);
-    setLastAuthAt(authState.lastAuthAt);
 
     let targetId = preferredSessionId ?? savedPrefSession;
     if (
@@ -141,12 +139,6 @@ export default function App() {
     setActiveTab('dashboard');
   };
 
-  const handleSessionCleared = async () => {
-    const authState = await getSessionStatus();
-    setAuthenticatedToday(authState.authenticatedToday);
-    setLastAuthAt(authState.lastAuthAt);
-  };
-
   if (!ready) {
     return (
       <SafeAreaView style={styles.root}>
@@ -204,12 +196,7 @@ export default function App() {
               />
             ) : null}
 
-            {activeTab === 'settings' ? (
-              <SettingsScreen
-                lastAuthAt={lastAuthAt}
-                onSessionCleared={handleSessionCleared}
-              />
-            ) : null}
+            {activeTab === 'settings' ? <SettingsScreen /> : null}
           </>
         )}
       </TvaShell>

@@ -70,9 +70,9 @@ function CrtGlassOverlay() {
 }
 
 const MENU_ITEMS: Array<{ key: ShellTabKey; label: string }> = [
-  { key: 'dashboard', label: 'TIMELINE' },
+  { key: 'dashboard', label: 'COURSES' },
   { key: 'login-sync', label: 'PORTAL' },
-  { key: 'settings', label: 'CONFIG' },
+  { key: 'settings', label: 'SETTINGS' },
 ];
 
 export function TvaShell({
@@ -105,34 +105,31 @@ export function TvaShell({
             {!disableScanlines ? <CrtGlassOverlay /> : null}
           </View>
 
-          {/* Bottom Classic Terminal Command Bar (FILE EDIT VIEW style) */}
+          {/* Bottom Navigation Bar */}
           {activeTab !== 'detail' && onSelectTab ? (
             <View style={styles.commandBar}>
-              <Text style={styles.commandBrand}>TVA</Text>
-              <View style={styles.commandItems}>
-                {MENU_ITEMS.map((item) => {
-                  const active = activeTab === item.key;
-                  return (
-                    <Pressable
-                      key={item.key}
+              {MENU_ITEMS.map((item) => {
+                const active = activeTab === item.key;
+                return (
+                  <Pressable
+                    key={item.key}
+                    style={[
+                      styles.commandBtn,
+                      active && styles.commandBtnActive,
+                    ]}
+                    onPress={() => onSelectTab(item.key)}
+                  >
+                    <Text
                       style={[
-                        styles.commandBtn,
-                        active && styles.commandBtnActive,
+                        styles.commandText,
+                        active && styles.commandTextActive,
                       ]}
-                      onPress={() => onSelectTab(item.key)}
                     >
-                      <Text
-                        style={[
-                          styles.commandText,
-                          active && styles.commandTextActive,
-                        ]}
-                      >
-                        {item.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           ) : null}
         </View>
@@ -229,31 +226,22 @@ const styles = StyleSheet.create({
   commandBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
     paddingVertical: 8,
-    backgroundColor: '#0A0604',
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-  },
-  commandBrand: {
-    color: COLORS.tvaOrange,
-    fontFamily: MONO_FONT,
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-  },
-  commandItems: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
+    backgroundColor: '#0A0604',
+    borderTopWidth: 1.5,
+    borderTopColor: COLORS.borderLight,
   },
   commandBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 3,
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 5,
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   commandBtnActive: {
     backgroundColor: COLORS.accent,
@@ -263,7 +251,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontFamily: MONO_FONT,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: 1,
   },
   commandTextActive: {

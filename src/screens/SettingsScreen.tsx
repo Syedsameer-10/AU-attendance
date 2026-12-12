@@ -15,21 +15,11 @@ import {
   requestNotificationPermissions,
   scheduleWeekdayMorningReminders,
 } from '../notifications/scheduler';
-import { clearAuthenticatedSession } from '../storage/secureSession';
 import { COLORS, MONO_FONT } from '../theme/tokens';
-import { formatSyncTimestamp } from '../utils/formatters';
-
-interface SettingsScreenProps {
-  lastAuthAt: string | null;
-  onSessionCleared: () => void;
-}
 
 const NOTIF_PREF_KEY = 'weekday_8am_notifications_enabled';
 
-export function SettingsScreen({
-  lastAuthAt,
-  onSessionCleared,
-}: SettingsScreenProps) {
+export function SettingsScreen() {
   const [remindersEnabled, setRemindersEnabled] = useState<boolean>(false);
   const [scheduledCount, setScheduledCount] = useState<number>(0);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -82,7 +72,7 @@ export function SettingsScreen({
         trigger: null,
       });
       setFeedback(
-        'Test notification sent. Tap it to verify Login & Sync navigation.'
+        'Test notification sent. Tap it to open Portal and sync attendance.'
       );
     } catch (err) {
       setFeedback(
@@ -91,16 +81,10 @@ export function SettingsScreen({
     }
   };
 
-  const handleResetAuthMarker = async () => {
-    await clearAuthenticatedSession();
-    onSessionCleared();
-    setFeedback('Daily authentication marker cleared.');
-  };
-
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.banner}>
-        <Text style={styles.bannerText}>TEMPAD CONFIGURATION // SETTINGS</Text>
+        <Text style={styles.bannerText}>SETTINGS // NOTIFICATIONS</Text>
       </View>
 
       {feedback ? (
@@ -133,24 +117,6 @@ export function SettingsScreen({
         <Pressable style={styles.greenBtn} onPress={handleTestNotification}>
           <Text style={styles.greenBtnText}>[ SEND TEST NOTIFICATION ]</Text>
         </Pressable>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>SESSION STATUS</Text>
-        <Text style={styles.cardDesc}>
-          LAST AUTHENTICATED: {formatSyncTimestamp(lastAuthAt)}
-        </Text>
-        <Pressable style={styles.amberBtn} onPress={handleResetAuthMarker}>
-          <Text style={styles.amberBtnText}>[ RESET DAILY AUTH MARKER ]</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>SYSTEM SPEC</Text>
-        <Text style={styles.cardDesc}>
-          TVA TEMPAD // AU ATTENDANCE TRACKER · OFFLINE SQLITE CACHE · ZERO
-          CREDENTIAL STORAGE
-        </Text>
       </View>
     </ScrollView>
   );
@@ -227,21 +193,6 @@ const styles = StyleSheet.create({
   },
   greenBtnText: {
     color: COLORS.safe,
-    fontFamily: MONO_FONT,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  amberBtn: {
-    backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 1,
-    borderColor: COLORS.borderBright,
-    paddingVertical: 10,
-    borderRadius: 4,
-    alignItems: 'center',
-  },
-  amberBtnText: {
-    color: COLORS.accent,
     fontFamily: MONO_FONT,
     fontSize: 11,
     fontWeight: '800',

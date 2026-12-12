@@ -121,16 +121,6 @@ export function DashboardScreen({
         </View>
       ) : (
         <View style={styles.list}>
-          <View style={styles.tableHeader}>
-            <Text style={[styles.colHeader, { flex: 1 }]}>
-              SUBJECT // COURSE
-            </Text>
-            <Text style={styles.colHeader}>UNITS</Text>
-            <Text style={[styles.colHeader, { width: 64, textAlign: 'right' }]}>
-              STATUS
-            </Text>
-          </View>
-
           {subjects.map((subj) => {
             const isSafe = subj.attendancePerc >= 75;
             const hasFailed = subj.syncStatus === 'failed';
@@ -139,24 +129,13 @@ export function DashboardScreen({
             return (
               <Pressable
                 key={subj.id}
-                style={[
-                  styles.card,
-                  !neverSynced && !isSafe && styles.cardNexus,
-                  hasFailed && styles.cardFailed,
-                ]}
+                style={[styles.card, hasFailed && styles.cardFailed]}
                 onPress={() => onSelectSubject(subj.id)}
               >
                 <View style={styles.cardHeader}>
                   <View style={styles.cardTitleWrap}>
                     <View style={styles.codeRow}>
                       <Text style={styles.courseCode}>{subj.courseCode}</Text>
-                      {!neverSynced && !isSafe ? (
-                        <View style={styles.nexusBadge}>
-                          <Text style={styles.nexusBadgeText}>
-                            BELOW 75%
-                          </Text>
-                        </View>
-                      ) : null}
                       {hasFailed ? (
                         <View style={styles.failedBadge}>
                           <Text style={styles.failedBadgeText}>
@@ -173,9 +152,6 @@ export function DashboardScreen({
                   <View style={styles.unitsBox}>
                     <Text style={styles.unitsValue}>
                       {subj.totalPresent}/{subj.totalClasses}
-                    </Text>
-                    <Text style={styles.unitsLabel}>
-                      ABS {subj.totalAbsent}
                     </Text>
                   </View>
 
@@ -208,7 +184,6 @@ export function DashboardScreen({
                   <Text style={styles.facultyText} numberOfLines={1}>
                     {subj.facultyName || 'STAFF UNLISTED'}
                   </Text>
-                  <Text style={styles.chevron}>CALENDAR &amp; SIM →</Text>
                 </View>
               </Pressable>
             );
@@ -361,30 +336,12 @@ const styles = StyleSheet.create({
   list: {
     gap: 8,
   },
-  tableHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingBottom: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderLight,
-  },
-  colHeader: {
-    color: COLORS.textMuted,
-    fontFamily: MONO_FONT,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.9,
-  },
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: 6,
     padding: 11,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
-  },
-  cardNexus: {
-    borderColor: COLORS.danger,
   },
   cardFailed: {
     borderColor: COLORS.warning,
@@ -407,20 +364,6 @@ const styles = StyleSheet.create({
     color: COLORS.accent,
     fontFamily: MONO_FONT,
     fontSize: 11,
-    fontWeight: '800',
-  },
-  nexusBadge: {
-    backgroundColor: COLORS.dangerBg,
-    borderWidth: 1,
-    borderColor: COLORS.danger,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 3,
-  },
-  nexusBadgeText: {
-    color: COLORS.danger,
-    fontFamily: MONO_FONT,
-    fontSize: 8,
     fontWeight: '800',
   },
   failedBadge: {
@@ -450,13 +393,7 @@ const styles = StyleSheet.create({
   unitsValue: {
     color: COLORS.textPrimary,
     fontFamily: MONO_FONT,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  unitsLabel: {
-    color: COLORS.textMuted,
-    fontFamily: MONO_FONT,
-    fontSize: 9,
+    fontSize: 13,
     fontWeight: '700',
   },
   percPill: {
@@ -499,20 +436,12 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: 'rgba(68, 38, 14, 0.5)',
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 8,
   },
   facultyText: {
     color: COLORS.textSecondary,
     fontFamily: MONO_FONT,
     fontSize: 10,
     flex: 1,
-  },
-  chevron: {
-    color: COLORS.accent,
-    fontFamily: MONO_FONT,
-    fontSize: 10,
-    fontWeight: '800',
   },
 });
