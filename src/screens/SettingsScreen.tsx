@@ -65,20 +65,30 @@ export function SettingsScreen({
   };
 
   const handleTestNotification = async () => {
-    const granted = await requestNotificationPermissions();
-    if (!granted) {
-      setFeedback('Notification permission denied.');
-      return;
+    try {
+      const { granted, hasCustomChannel } =
+        await requestNotificationPermissions();
+      if (!granted) {
+        setFeedback('Notification permission denied.');
+        return;
+      }
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: 'Anna University Attendance',
+          body: 'Good morning! Time to sync your Anna University attendance.',
+          data: { targetScreen: 'login-sync' },
+          ...(hasCustomChannel ? { channelId: 'au-daily-reminder' } : {}),
+        },
+        trigger: null,
+      });
+      setFeedback(
+        'Test notification sent. Tap it to verify Login & Sync navigation.'
+      );
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : 'Failed to send test notification.'
+      );
     }
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: 'Anna University Attendance',
-        body: 'Good morning! Time to sync your Anna University attendance.',
-        data: { targetScreen: 'login-sync' },
-      },
-      trigger: null,
-    });
-    setFeedback('Test notification sent. Tap it to verify Login & Sync navigation.');
   };
 
   const handleResetAuthMarker = async () => {

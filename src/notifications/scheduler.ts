@@ -18,25 +18,34 @@ export function configureNotificationBehavior(): void {
   });
 }
 
-async function ensureAndroidChannel(): Promise<void> {
-  if (Platform.OS === 'android') {
+async function ensureAndroidChannel(): Promise<boolean> {
+  if (Platform.OS !== 'android') {
+    return true;
+  }
+  try {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: 'Daily Attendance Sync Reminder',
       importance: Notifications.AndroidImportance.HIGH,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#38BDF8',
     });
+    return true;
+  } catch {
+    // Expo Go on some Android builds throws NPE in ExpoNotificationChannelManager;
+    // falling back to the default channel still delivers local notifications.
+    return false;
   }
 }
 
-export async function requestNotificationPermissions(): Promise<boolean> {
-  await ensureAndroidChannel();
+export async function requestNotificationPermissions(): Promise<{
+  granted: boolean;
+  hasCustomChannel: boolean;
+}> {
+  const hasCustomChannel = await ensureAndroidChannel();
   const existing = await Notifications.getPermissionsAsync();
   if (existing.status === 'granted') {
-    return true;
+    return { granted: true, hasCustomChannel };
   }
   const requested = await Notifications.requestPermissionsAsync();
-  return requested.status === 'granted';
+  return { granted: requested.status === 'granted', hasCustomChannel };
 }
 
 export async function cancelWeekdayReminders(): Promise<void> {
@@ -52,34 +61,44 @@ export async function scheduleWeekdayMorningReminders(): Promise<{
   scheduled: boolean;
   reason?: string;
 }> {
-  const granted = await requestNotificationPermissions();
-  if (!granted) {
-    return { scheduled: false, reason: 'Notification permission denied.' };
-  }
+  try {
+    const { granted, hasCustomChannel } = await requestNotificationPermissions();
+    if (!granted) {
+      return { scheduled: false, reason: 'Notification permission denied.' };
+    }
 
-  await cancelWeekdayReminders();
+    await cancelWeekdayReminders();
 
-  for (const weekday of WEEKDAYS_MON_TO_FRI) {
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: 'Anna University Attendance',
-        body: 'Good morning! Time to sync your Anna University attendance.',
-        data: {
-          tag: REMINDER_TAG,
-          targetScreen: 'login-sync',
+    for (const weekday of WEEKDAYS_MON_TO_FRI) {
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: 'Anna University Attendance',
+          body: 'Good morning! Time to sync your Anna University attendance.',
+          data: {
+            tag: REMINDER_TAG,
+            targetScreen: 'login-sync',
+          },
+          ...(Platform.OS === 'android' && hasCustomChannel
+            ? { channelId: CHANNEL_ID }
+            : {}),
         },
-        ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
-        weekday,
-        hour: 8,
-        minute: 0,
-      },
-    });
-  }
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
+          weekday,
+          hour: 8,
+          minute: 0,
+        },
+      });
+    }
 
-  return { scheduled: true };
+    return { scheduled: true };
+  } catch (err) {
+    return {
+      scheduled: false,
+      reason:
+        err instanceof Error ? err.message : 'Failed to schedule reminders.',
+    };
+  }
 }
 
 export async function getScheduledReminderCount(): Promise<number> {
