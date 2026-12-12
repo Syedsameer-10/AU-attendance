@@ -1,463 +1,311 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   SafeAreaView,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { WebView, WebViewMessageEvent, WebViewNavigation } from 'react-native-webview';
-import { normalizeStudentAttendance } from './src/portal/parser';
-import { buildPocFetchScript, PORTAL_BASE_URL } from './src/portal/pocScripts';
+import * as Notifications from 'expo-notifications';
 import {
-  GetStudentAttendanceResponse,
-  NormalizedSubjectAttendance,
-  PortalEnrolledCourse,
-  PortalSession,
-} from './src/portal/types';
+  getAttendanceRecordsBySubject,
+  getPreference,
+  getSemesters,
+  getSubjectById,
+  getSubjectsBySession,
+  setPreference,
+  StoredSemester,
+  StoredSubject,
+} from './src/db/repository';
+import { configureNotificationBehavior } from './src/notifications/scheduler';
+import { NormalizedAttendanceRecord } from './src/portal/types';
+import { DashboardScreen } from './src/screens/DashboardScreen';
+import { LoginSyncScreen } from './src/screens/LoginSyncScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
+import { SubjectDetailScreen } from './src/screens/SubjectDetailScreen';
+import { getSessionStatus } from './src/storage/secureSession';
+import { COLORS } from './src/theme/tokens';
 
-type PocMessage =
-  | {
-      type: 'POC_SUCCESS';
-      sessions: PortalSession[];
-      selectedSessionId: string;
-      courseCount: number;
-      course: PortalEnrolledCourse;
-      attendance: GetStudentAttendanceResponse;
-    }
-  | {
-      type: 'POC_ERROR';
-      code: string;
-      message: string;
-    };
+type TabKey = 'dashboard' | 'login-sync' | 'settings';
 
-type WebViewHandle = {
-  injectJavaScript: (script: string) => void;
-};
+const SELECTED_SESSION_PREF = 'selected_session_id';
 
-const PortalWebView = WebView as unknown as React.ComponentType<
-  Record<string, unknown> & { ref?: React.Ref<WebViewHandle> }
->;
+configureNotificationBehavior();
 
 export default function App() {
-  const webViewRef = useRef<WebViewHandle>(null);
-
-  const [currentUrl, setCurrentUrl] = useState<string>(PORTAL_BASE_URL);
-  const [showWebView, setShowWebView] = useState<boolean>(true);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sessions, setSessions] = useState<PortalSession[]>([]);
-  const [selectedSessionId, setSelectedSessionId] = useState<string>('');
-  const [courseCount, setCourseCount] = useState<number>(0);
-  const [subject, setSubject] = useState<NormalizedSubjectAttendance | null>(
+  const [ready, setReady] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
+  const [semesters, setSemesters] = useState<StoredSemester[]>([]);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
     null
   );
+  const [subjects, setSubjects] = useState<StoredSubject[]>([]);
+  const [selectedSubject, setSelectedSubject] = useState<StoredSubject | null>(
+    null
+  );
+  const [selectedRecords, setSelectedRecords] = useState<
+    NormalizedAttendanceRecord[]
+  >([]);
+  const [authenticatedToday, setAuthenticatedToday] = useState<boolean>(false);
+  const [lastAuthAt, setLastAuthAt] = useState<string | null>(null);
 
-  const runPocFetch = (sessionId?: string) => {
-    setError(null);
-    setLoading(true);
-    webViewRef.current?.injectJavaScript(buildPocFetchScript(sessionId));
+  const loadOfflineData = useCallback(async (preferredSessionId?: string) => {
+    const [storedSemesters, savedPrefSession, authState] = await Promise.all([
+      getSemesters(),
+      getPreference(SELECTED_SESSION_PREF),
+      getSessionStatus(),
+    ]);
+
+    setSemesters(storedSemesters);
+    setAuthenticatedToday(authState.authenticatedToday);
+    setLastAuthAt(authState.lastAuthAt);
+
+    let targetId = preferredSessionId ?? savedPrefSession;
+    if (
+      !targetId ||
+      !storedSemesters.some((s) => s.sessionId === targetId)
+    ) {
+      const evenSem = storedSemesters.find((s) =>
+        s.sessionName.toUpperCase().includes('EVEN')
+      );
+      targetId =
+        evenSem?.sessionId ?? storedSemesters[0]?.sessionId ?? null;
+    }
+
+    setSelectedSessionId(targetId);
+
+    if (targetId) {
+      const list = await getSubjectsBySession(targetId);
+      setSubjects(list);
+    } else {
+      setSubjects([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      await loadOfflineData();
+      const lastResponse =
+        await Notifications.getLastNotificationResponseAsync();
+      if (
+        mounted &&
+        lastResponse?.notification.request.content.data?.targetScreen ===
+          'login-sync'
+      ) {
+        setActiveTab('login-sync');
+      }
+      if (mounted) {
+        setReady(true);
+      }
+    })();
+
+    const sub = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        if (
+          response.notification.request.content.data?.targetScreen ===
+          'login-sync'
+        ) {
+          setSelectedSubject(null);
+          setActiveTab('login-sync');
+        }
+      }
+    );
+
+    return () => {
+      mounted = false;
+      sub.remove();
+    };
+  }, [loadOfflineData]);
+
+  const handleSelectSemester = async (sessionId: string) => {
+    setSelectedSessionId(sessionId);
+    await setPreference(SELECTED_SESSION_PREF, sessionId);
+    const list = await getSubjectsBySession(sessionId);
+    setSubjects(list);
   };
 
-  const handleMessage = (event: WebViewMessageEvent) => {
-    setLoading(false);
-    try {
-      const payload: PocMessage = JSON.parse(event.nativeEvent.data);
-      if (payload.type === 'POC_ERROR') {
-        setError(payload.message);
-        if (payload.code === 'AUTH_REQUIRED') {
-          setShowWebView(true);
-        }
-        return;
-      }
-
-      if (payload.type === 'POC_SUCCESS') {
-        const normalized = normalizeStudentAttendance(
-          payload.attendance,
-          payload.course.EM_NAME
-        );
-        setSessions(payload.sessions);
-        setSelectedSessionId(payload.selectedSessionId);
-        setCourseCount(payload.courseCount);
-        setSubject(normalized);
-        setShowWebView(false);
-      }
-    } catch {
-      setError('Failed to parse response from WebView.');
+  const handleSelectSubject = async (subjectId: string) => {
+    const [subj, recs] = await Promise.all([
+      getSubjectById(subjectId),
+      getAttendanceRecordsBySubject(subjectId),
+    ]);
+    if (subj) {
+      setSelectedSubject(subj);
+      setSelectedRecords(recs);
     }
   };
+
+  const handleSyncFinished = async (sessionId: string) => {
+    await setPreference(SELECTED_SESSION_PREF, sessionId);
+    await loadOfflineData(sessionId);
+    setActiveTab('dashboard');
+  };
+
+  const handleSessionCleared = async () => {
+    const authState = await getSessionStatus();
+    setAuthenticatedToday(authState.authenticatedToday);
+    setLastAuthAt(authState.lastAuthAt);
+  };
+
+  if (!ready) {
+    return (
+      <SafeAreaView style={styles.loadingContainer}>
+        <StatusBar style="light" />
+        <ActivityIndicator color={COLORS.accent} size="large" />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="light" />
 
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>AU Attendance — Phase 2 PoC</Text>
-          <Text style={styles.subtitle} numberOfLines={1}>
-            Portal: {currentUrl}
-          </Text>
-        </View>
-        <Pressable
-          style={styles.toggleButton}
-          onPress={() => setShowWebView((prev) => !prev)}
-        >
-          <Text style={styles.toggleButtonText}>
-            {showWebView ? 'View Result' : 'Show Login'}
-          </Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.actionBar}>
-        <Pressable
-          style={[styles.primaryButton, loading && styles.disabledButton]}
-          disabled={loading}
-          onPress={() => runPocFetch(selectedSessionId || undefined)}
-        >
-          {loading ? (
-            <ActivityIndicator color="#0B1120" size="small" />
-          ) : (
-            <Text style={styles.primaryButtonText}>
-              Fetch 1 Subject Attendance (PoC)
-            </Text>
-          )}
-        </Pressable>
-      </View>
-
-      {error ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : null}
-
-      {/* Keep WebView mounted so its authenticated cookie jar stays alive */}
-      <View style={[styles.webViewWrapper, !showWebView && styles.hidden]}>
-        <PortalWebView
-          ref={webViewRef}
-          source={{ uri: PORTAL_BASE_URL }}
-          onNavigationStateChange={(navState: WebViewNavigation) =>
-            setCurrentUrl(navState.url)
-          }
-          onMessage={handleMessage}
-          javaScriptEnabled
-          domStorageEnabled
-          sharedCookiesEnabled
-          thirdPartyCookiesEnabled
+      {selectedSubject ? (
+        <SubjectDetailScreen
+          subject={selectedSubject}
+          records={selectedRecords}
+          onBack={() => setSelectedSubject(null)}
         />
-      </View>
+      ) : (
+        <>
+          <View style={styles.header}>
+            <Text style={styles.headerTitle}>AU Attendance</Text>
+            <Text style={styles.headerSubtitle}>
+              {authenticatedToday ? 'Synced Today' : 'Offline Ready'}
+            </Text>
+          </View>
 
-      {!showWebView ? (
-        <ScrollView style={styles.resultScroll} contentContainerStyle={styles.resultContent}>
-          {sessions.length > 0 ? (
-            <View style={styles.sessionRow}>
-              {sessions.map((s) => {
-                const active = s.AS_SESSION_ID === selectedSessionId;
-                return (
-                  <Pressable
-                    key={s.AS_SESSION_ID}
-                    style={[styles.sessionChip, active && styles.sessionChipActive]}
-                    onPress={() => runPocFetch(s.AS_SESSION_ID)}
-                  >
-                    <Text
-                      style={[
-                        styles.sessionChipText,
-                        active && styles.sessionChipTextActive,
-                      ]}
-                    >
-                      {s.AS_ACADEMIC_YR} · {s.AS_SESSION_NAME}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
+          <View style={styles.body}>
+            {activeTab === 'dashboard' ? (
+              <DashboardScreen
+                semesters={semesters}
+                selectedSessionId={selectedSessionId}
+                subjects={subjects}
+                onSelectSemester={handleSelectSemester}
+                onSelectSubject={handleSelectSubject}
+                onGoToSync={() => setActiveTab('login-sync')}
+              />
+            ) : null}
 
-          {subject ? (
-            <View style={styles.card}>
-              <Text style={styles.metaText}>
-                Session {subject.sessionId} · {courseCount} enrolled courses found (showing 1st)
+            {activeTab === 'login-sync' ? (
+              <LoginSyncScreen
+                semesters={semesters}
+                selectedSessionId={selectedSessionId}
+                authenticatedToday={authenticatedToday}
+                onSyncFinished={handleSyncFinished}
+              />
+            ) : null}
+
+            {activeTab === 'settings' ? (
+              <SettingsScreen
+                lastAuthAt={lastAuthAt}
+                onSessionCleared={handleSessionCleared}
+              />
+            ) : null}
+          </View>
+
+          <View style={styles.tabBar}>
+            <Pressable
+              style={styles.tabItem}
+              onPress={() => setActiveTab('dashboard')}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  activeTab === 'dashboard' && styles.tabTextActive,
+                ]}
+              >
+                Dashboard
               </Text>
-              <Text style={styles.courseCode}>{subject.courseCode}</Text>
-              <Text style={styles.courseTitle}>{subject.courseTitle}</Text>
-              {subject.facultyName ? (
-                <Text style={styles.facultyText}>Faculty: {subject.facultyName}</Text>
-              ) : null}
+            </Pressable>
 
-              <View style={styles.statsGrid}>
-                <View style={styles.statBox}>
-                  <Text style={styles.statLabel}>ATTENDANCE</Text>
-                  <Text
-                    style={[
-                      styles.statValue,
-                      subject.attendancePerc >= 75 ? styles.safeText : styles.dangerText,
-                    ]}
-                  >
-                    {subject.attendancePerc}%
-                  </Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={styles.statLabel}>TOTAL</Text>
-                  <Text style={styles.statValue}>{subject.totalClasses}</Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={styles.statLabel}>PRESENT</Text>
-                  <Text style={styles.statValue}>{subject.totalPresent}</Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={styles.statLabel}>ABSENT</Text>
-                  <Text style={styles.statValue}>{subject.totalAbsent}</Text>
-                </View>
-              </View>
+            <Pressable
+              style={styles.tabItem}
+              onPress={() => setActiveTab('login-sync')}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  activeTab === 'login-sync' && styles.tabTextActive,
+                ]}
+              >
+                Login & Sync
+              </Text>
+            </Pressable>
 
-              <Text style={styles.extraCounts}>
-                OD: {subject.totalOD}  ·  ML: {subject.totalML}  ·  Intern: {subject.totalIN}
+            <Pressable
+              style={styles.tabItem}
+              onPress={() => setActiveTab('settings')}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  activeTab === 'settings' && styles.tabTextActive,
+                ]}
+              >
+                Settings
               </Text>
-
-              <Text style={styles.sectionHeading}>
-                Date & Period Records ({subject.records.length})
-              </Text>
-              {subject.records.length === 0 ? (
-                <Text style={styles.emptyText}>No class records returned yet.</Text>
-              ) : (
-                subject.records.map((rec) => {
-                  const isPresent = rec.status === 'P';
-                  return (
-                    <View key={`${rec.refId}-${rec.date}-${rec.period}`} style={styles.recordRow}>
-                      <View>
-                        <Text style={styles.recordDate}>{rec.date}</Text>
-                        <Text style={styles.recordMeta}>
-                          Period {rec.period} · Mode {rec.classMode || '-'}
-                        </Text>
-                      </View>
-                      <Text
-                        style={[
-                          styles.recordStatus,
-                          isPresent ? styles.safeText : styles.dangerText,
-                        ]}
-                      >
-                        {isPresent ? 'Present' : rec.status === 'A' ? 'Absent' : rec.status}
-                      </Text>
-                    </View>
-                  );
-                })
-              )}
-            </View>
-          ) : (
-            <View style={styles.card}>
-              <Text style={styles.emptyText}>
-                Log in to the Anna University portal first, then tap "Fetch 1 Subject Attendance (PoC)".
-              </Text>
-            </View>
-          )}
-        </ScrollView>
-      ) : null}
+            </Pressable>
+          </View>
+        </>
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   container: {
     flex: 1,
-    backgroundColor: '#0B1120',
+    backgroundColor: COLORS.bg,
   },
   header: {
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
-  },
-  title: {
-    color: '#F8FAFC',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  subtitle: {
-    color: '#94A3B8',
-    fontSize: 12,
-    maxWidth: 230,
-    marginTop: 2,
-  },
-  toggleButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: '#1E293B',
-  },
-  toggleButtonText: {
-    color: '#E2E8F0',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  actionBar: {
-    padding: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
-  },
-  primaryButton: {
-    backgroundColor: '#38BDF8',
     paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
-  primaryButtonText: {
-    color: '#0B1120',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  errorBox: {
-    margin: 12,
-    padding: 12,
-    borderRadius: 8,
-    backgroundColor: '#3F1D2B',
-    borderWidth: 1,
-    borderColor: '#F43F5E',
-  },
-  errorText: {
-    color: '#FDA4AF',
-    fontSize: 13,
-  },
-  webViewWrapper: {
-    flex: 1,
-  },
-  hidden: {
-    height: 0,
-    width: 0,
-    flex: 0,
-    opacity: 0,
-  },
-  resultScroll: {
-    flex: 1,
-  },
-  resultContent: {
-    padding: 16,
-    gap: 12,
-  },
-  sessionRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  sessionChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: '#1E293B',
-  },
-  sessionChipActive: {
-    backgroundColor: '#0284C7',
-  },
-  sessionChipText: {
-    color: '#CBD5E1',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  sessionChipTextActive: {
-    color: '#FFFFFF',
-  },
-  card: {
-    backgroundColor: '#111827',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#1F2937',
-  },
-  metaText: {
-    color: '#94A3B8',
-    fontSize: 12,
-    marginBottom: 8,
-  },
-  courseCode: {
-    color: '#38BDF8',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  courseTitle: {
-    color: '#F8FAFC',
-    fontSize: 18,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  facultyText: {
-    color: '#94A3B8',
-    fontSize: 13,
-    marginTop: 4,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 16,
-    gap: 8,
-  },
-  statBox: {
-    flex: 1,
-    backgroundColor: '#1E293B',
-    borderRadius: 8,
-    padding: 10,
-    alignItems: 'center',
-  },
-  statLabel: {
-    color: '#94A3B8',
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  statValue: {
-    color: '#F8FAFC',
-    fontSize: 18,
-    fontWeight: '700',
-    marginTop: 4,
-  },
-  safeText: {
-    color: '#34D399',
-  },
-  dangerText: {
-    color: '#F87171',
-  },
-  extraCounts: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    marginTop: 12,
-  },
-  sectionHeading: {
-    color: '#E2E8F0',
-    fontSize: 14,
-    fontWeight: '700',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  recordRow: {
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
+  },
+  headerTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  headerSubtitle: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+  },
+  body: {
+    flex: 1,
+  },
+  tabBar: {
+    flexDirection: 'row',
     borderTopWidth: 1,
-    borderTopColor: '#1F2937',
+    borderTopColor: COLORS.border,
+    backgroundColor: COLORS.surface,
   },
-  recordDate: {
-    color: '#F8FAFC',
+  tabItem: {
+    flex: 1,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  tabText: {
+    color: COLORS.textMuted,
     fontSize: 13,
     fontWeight: '600',
   },
-  recordMeta: {
-    color: '#94A3B8',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  recordStatus: {
-    fontSize: 13,
+  tabTextActive: {
+    color: COLORS.accent,
     fontWeight: '700',
-  },
-  emptyText: {
-    color: '#94A3B8',
-    fontSize: 13,
   },
 });

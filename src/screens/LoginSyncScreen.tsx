@@ -1,0 +1,413 @@
+import React, { useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { WebView, WebViewMessageEvent, WebViewNavigation } from 'react-native-webview';
+import {
+  ensureEnrolledSubjects,
+  markSemesterSynced,
+  markSubjectAttendanceFailure,
+  saveSubjectAttendanceSuccess,
+  StoredSemester,
+  upsertSemesters,
+} from '../db/repository';
+import { normalizeStudentAttendance } from '../portal/parser';
+import { PORTAL_BASE_URL } from '../portal/pocScripts';
+import { buildFullSyncScript } from '../portal/syncScripts';
+import {
+  GetStudentAttendanceResponse,
+  PortalEnrolledCourse,
+  PortalSession,
+} from '../portal/types';
+import {
+  clearAuthenticatedSession,
+  recordAuthenticatedSession,
+} from '../storage/secureSession';
+import { COLORS } from '../theme/tokens';
+
+type WebViewHandle = {
+  injectJavaScript: (script: string) => void;
+  reload: () => void;
+};
+
+const PortalWebView = WebView as unknown as React.ComponentType<
+  Record<string, unknown> & { ref?: React.Ref<WebViewHandle> }
+>;
+
+type SyncMessage =
+  | {
+      type: 'SYNC_COURSES_LOADED';
+      sessions: PortalSession[];
+      selectedSessionId: string;
+      enrolledCourses: PortalEnrolledCourse[];
+    }
+  | {
+      type: 'SYNC_SUBJECT_RESULT';
+      index: number;
+      total: number;
+      sessionId: string;
+      course: PortalEnrolledCourse;
+      ok: true;
+      attendance: GetStudentAttendanceResponse;
+    }
+  | {
+      type: 'SYNC_SUBJECT_RESULT';
+      index: number;
+      total: number;
+      sessionId: string;
+      course: PortalEnrolledCourse;
+      ok: false;
+      error: string;
+    }
+  | {
+      type: 'SYNC_COMPLETE';
+      sessionId: string;
+      total: number;
+      succeeded: number;
+      failed: number;
+    }
+  | {
+      type: 'SYNC_FATAL_ERROR';
+      code: string;
+      message: string;
+    };
+
+interface LoginSyncScreenProps {
+  semesters: StoredSemester[];
+  selectedSessionId: string | null;
+  authenticatedToday: boolean;
+  onSyncFinished: (sessionId: string) => Promise<void>;
+}
+
+export function LoginSyncScreen({
+  semesters,
+  selectedSessionId,
+  authenticatedToday,
+  onSyncFinished,
+}: LoginSyncScreenProps) {
+  const webViewRef = useRef<WebViewHandle>(null);
+
+  const [currentUrl, setCurrentUrl] = useState<string>(PORTAL_BASE_URL);
+  const [syncing, setSyncing] = useState<boolean>(false);
+  const [progressText, setProgressText] = useState<string | null>(null);
+  const [statusBanner, setStatusBanner] = useState<{
+    kind: 'info' | 'error' | 'success';
+    text: string;
+  } | null>(null);
+  const [targetSessionId, setTargetSessionId] = useState<string | null>(
+    selectedSessionId
+  );
+
+  const startSync = () => {
+    setStatusBanner(null);
+    setSyncing(true);
+    setProgressText('Connecting to Anna University portal...');
+    const chosenId = targetSessionId ?? selectedSessionId ?? undefined;
+    webViewRef.current?.injectJavaScript(buildFullSyncScript(chosenId, true));
+  };
+
+  const handleMessage = async (event: WebViewMessageEvent) => {
+    let msg: SyncMessage;
+    try {
+      msg = JSON.parse(event.nativeEvent.data);
+    } catch {
+      return;
+    }
+
+    if (msg.type === 'SYNC_COURSES_LOADED') {
+      await upsertSemesters(msg.sessions);
+      await ensureEnrolledSubjects(msg.selectedSessionId, msg.enrolledCourses);
+      setTargetSessionId(msg.selectedSessionId);
+      setProgressText(
+        `Found ${msg.enrolledCourses.length} courses. Syncing attendance...`
+      );
+      return;
+    }
+
+    if (msg.type === 'SYNC_SUBJECT_RESULT') {
+      setProgressText(
+        `Syncing ${msg.index} / ${msg.total}: ${msg.course.ASL_COURSE_CODE}`
+      );
+      if (msg.ok) {
+        const snapshot = normalizeStudentAttendance(
+          msg.attendance,
+          msg.course.EM_NAME
+        );
+        await saveSubjectAttendanceSuccess(
+          msg.sessionId,
+          msg.course,
+          snapshot,
+          new Date().toISOString()
+        );
+      } else {
+        await markSubjectAttendanceFailure(
+          msg.sessionId,
+          msg.course,
+          msg.error
+        );
+      }
+      return;
+    }
+
+    if (msg.type === 'SYNC_COMPLETE') {
+      const nowIso = new Date().toISOString();
+      await markSemesterSynced(msg.sessionId, nowIso);
+      await recordAuthenticatedSession();
+      setSyncing(false);
+      setProgressText(null);
+      setStatusBanner({
+        kind: msg.failed > 0 ? 'info' : 'success',
+        text:
+          msg.failed > 0
+            ? `Synced ${msg.succeeded}/${msg.total} subjects (${msg.failed} failed; previous data preserved).`
+            : `All ${msg.succeeded} subjects synced successfully.`,
+      });
+      await onSyncFinished(msg.sessionId);
+      return;
+    }
+
+    if (msg.type === 'SYNC_FATAL_ERROR') {
+      setSyncing(false);
+      setProgressText(null);
+      if (msg.code === 'AUTH_REQUIRED') {
+        await clearAuthenticatedSession();
+      }
+      setStatusBanner({
+        kind: 'error',
+        text: msg.message,
+      });
+    }
+  };
+
+  const activeTarget = targetSessionId ?? selectedSessionId;
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.controlPanel}>
+        <View style={styles.authRow}>
+          <View
+            style={[
+              styles.authDot,
+              authenticatedToday ? styles.dotGreen : styles.dotAmber,
+            ]}
+          />
+          <Text style={styles.authText}>
+            {authenticatedToday
+              ? 'Authenticated today · Ready to sync'
+              : 'Sign in on the portal below (including CAPTCHA), then tap Sync'}
+          </Text>
+        </View>
+
+        {semesters.length > 0 ? (
+          <View style={styles.semRow}>
+            {semesters.map((sem) => {
+              const active = sem.sessionId === activeTarget;
+              return (
+                <Pressable
+                  key={sem.sessionId}
+                  style={[styles.semChip, active && styles.semChipActive]}
+                  onPress={() => setTargetSessionId(sem.sessionId)}
+                  disabled={syncing}
+                >
+                  <Text
+                    style={[
+                      styles.semChipText,
+                      active && styles.semChipTextActive,
+                    ]}
+                  >
+                    {sem.sessionName} ({sem.academicYear})
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+
+        <View style={styles.buttonRow}>
+          <Pressable
+            style={[styles.syncBtn, syncing && styles.disabledBtn]}
+            disabled={syncing}
+            onPress={startSync}
+          >
+            {syncing ? (
+              <ActivityIndicator color={COLORS.bg} size="small" />
+            ) : (
+              <Text style={styles.syncBtnText}>SYNC ATTENDANCE</Text>
+            )}
+          </Pressable>
+
+          <Pressable
+            style={styles.reloadBtn}
+            disabled={syncing}
+            onPress={() => webViewRef.current?.reload()}
+          >
+            <Text style={styles.reloadBtnText}>Reload</Text>
+          </Pressable>
+        </View>
+
+        {progressText ? (
+          <Text style={styles.progressText}>{progressText}</Text>
+        ) : null}
+
+        {statusBanner ? (
+          <View
+            style={[
+              styles.banner,
+              statusBanner.kind === 'error'
+                ? styles.bannerError
+                : statusBanner.kind === 'success'
+                ? styles.bannerSuccess
+                : styles.bannerInfo,
+            ]}
+          >
+            <Text style={styles.bannerText}>{statusBanner.text}</Text>
+          </View>
+        ) : null}
+
+        <Text style={styles.urlText} numberOfLines={1}>
+          {currentUrl}
+        </Text>
+      </View>
+
+      <View style={styles.webViewBox}>
+        <PortalWebView
+          ref={webViewRef}
+          source={{ uri: PORTAL_BASE_URL }}
+          onNavigationStateChange={(nav: WebViewNavigation) =>
+            setCurrentUrl(nav.url)
+          }
+          onMessage={handleMessage}
+          javaScriptEnabled
+          domStorageEnabled
+          sharedCookiesEnabled
+          thirdPartyCookiesEnabled
+        />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  controlPanel: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    gap: 8,
+  },
+  authRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  authDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  dotGreen: {
+    backgroundColor: COLORS.safe,
+  },
+  dotAmber: {
+    backgroundColor: COLORS.warning,
+  },
+  authText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    flex: 1,
+  },
+  semRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  semChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+    backgroundColor: COLORS.surfaceElevated,
+  },
+  semChipActive: {
+    backgroundColor: COLORS.accentDark,
+  },
+  semChipText: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  semChipTextActive: {
+    color: COLORS.textPrimary,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  syncBtn: {
+    flex: 1,
+    backgroundColor: COLORS.accent,
+    paddingVertical: 11,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  disabledBtn: {
+    opacity: 0.65,
+  },
+  syncBtnText: {
+    color: COLORS.bg,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  reloadBtn: {
+    backgroundColor: COLORS.surfaceElevated,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 10,
+    justifyContent: 'center',
+  },
+  reloadBtnText: {
+    color: COLORS.textPrimary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  progressText: {
+    color: COLORS.accent,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  banner: {
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  bannerError: {
+    backgroundColor: COLORS.dangerBg,
+    borderColor: COLORS.danger,
+  },
+  bannerSuccess: {
+    backgroundColor: COLORS.safeBg,
+    borderColor: COLORS.safe,
+  },
+  bannerInfo: {
+    backgroundColor: COLORS.warningBg,
+    borderColor: COLORS.warning,
+  },
+  bannerText: {
+    color: COLORS.textPrimary,
+    fontSize: 12,
+  },
+  urlText: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+  },
+  webViewBox: {
+    flex: 1,
+  },
+});
