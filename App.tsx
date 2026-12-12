@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -52,6 +52,9 @@ export default function App() {
   const [lastAuthAt, setLastAuthAt] = useState<string | null>(null);
   const [autoSyncRequestId, setAutoSyncRequestId] = useState<number>(0);
 
+  const lastNotificationResponse = Notifications.useLastNotificationResponse();
+  const handledNotificationIdRef = useRef<string | null>(null);
+
   const loadOfflineData = useCallback(async (preferredSessionId?: string) => {
     const [storedSemesters, savedPrefSession, authState] = await Promise.all([
       getSemesters(),
@@ -89,39 +92,31 @@ export default function App() {
     let mounted = true;
     (async () => {
       await loadOfflineData();
-      const lastResponse =
-        await Notifications.getLastNotificationResponseAsync();
-      if (
-        mounted &&
-        lastResponse?.notification.request.content.data?.targetScreen ===
-          'login-sync'
-      ) {
-        setActiveTab('login-sync');
-        setAutoSyncRequestId((prev) => prev + 1);
-      }
       if (mounted) {
         setReady(true);
       }
     })();
 
-    const sub = Notifications.addNotificationResponseReceivedListener(
-      (response) => {
-        if (
-          response.notification.request.content.data?.targetScreen ===
-          'login-sync'
-        ) {
-          setSelectedSubject(null);
-          setActiveTab('login-sync');
-          setAutoSyncRequestId((prev) => prev + 1);
-        }
-      }
-    );
-
     return () => {
       mounted = false;
-      sub.remove();
     };
   }, [loadOfflineData]);
+
+  useEffect(() => {
+    if (
+      lastNotificationResponse &&
+      lastNotificationResponse.actionIdentifier ===
+        Notifications.DEFAULT_ACTION_IDENTIFIER
+    ) {
+      const notifId = lastNotificationResponse.notification.request.identifier;
+      if (handledNotificationIdRef.current !== notifId) {
+        handledNotificationIdRef.current = notifId;
+        setSelectedSubject(null);
+        setActiveTab('login-sync');
+        setAutoSyncRequestId((prev) => prev + 1);
+      }
+    }
+  }, [lastNotificationResponse]);
 
   const handleSelectSemester = async (sessionId: string) => {
     setSelectedSessionId(sessionId);

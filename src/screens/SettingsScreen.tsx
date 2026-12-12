@@ -101,6 +101,12 @@ export function SettingsScreen({
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.heading}>Settings</Text>
 
+      {feedback ? (
+        <View style={styles.feedbackBox}>
+          <Text style={styles.feedbackText}>{feedback}</Text>
+        </View>
+      ) : null}
+
       <View style={styles.card}>
         <View style={styles.row}>
           <View style={styles.rowText}>
@@ -136,12 +142,6 @@ export function SettingsScreen({
           <Text style={styles.secondaryBtnText}>Reset Daily Auth Status</Text>
         </Pressable>
       </View>
-
-      {feedback ? (
-        <View style={styles.feedbackBox}>
-          <Text style={styles.feedbackText}>{feedback}</Text>
-        </View>
-      ) : null}
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>About</Text>
