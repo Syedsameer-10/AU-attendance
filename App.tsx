@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   SafeAreaView,
   StyleSheet,
@@ -9,6 +8,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
+import { TempadClockLoader } from './src/components/TempadClockLoader';
 import {
   getAttendanceRecordsBySubject,
   getPreference,
@@ -26,7 +26,7 @@ import { LoginSyncScreen } from './src/screens/LoginSyncScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SubjectDetailScreen } from './src/screens/SubjectDetailScreen';
 import { getSessionStatus } from './src/storage/secureSession';
-import { COLORS } from './src/theme/tokens';
+import { COLORS, MONO_FONT } from './src/theme/tokens';
 
 type TabKey = 'dashboard' | 'login-sync' | 'settings';
 
@@ -152,7 +152,10 @@ export default function App() {
     return (
       <SafeAreaView style={styles.loadingContainer}>
         <StatusBar style="light" />
-        <ActivityIndicator color={COLORS.accent} size="large" />
+        <TempadClockLoader
+          greeting="HOWDY!"
+          message="INITIALIZING TEMPAD DATABASE..."
+        />
       </SafeAreaView>
     );
   }
@@ -170,9 +173,14 @@ export default function App() {
       ) : (
         <>
           <View style={styles.header}>
-            <Text style={styles.headerTitle}>AU Attendance</Text>
+            <View style={styles.headerBrand}>
+              <View style={styles.tvaBadge}>
+                <Text style={styles.tvaBadgeText}>TVA</Text>
+              </View>
+              <Text style={styles.headerTitle}>TEMPAD // AU</Text>
+            </View>
             <Text style={styles.headerSubtitle}>
-              {authenticatedToday ? 'Synced Today' : 'Offline Ready'}
+              {authenticatedToday ? 'TIMELINE SYNCED' : 'OFFLINE CACHE'}
             </Text>
           </View>
 
@@ -261,6 +269,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: 24,
   },
   container: {
     flex: 1,
@@ -270,19 +279,42 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: COLORS.borderLight,
+    backgroundColor: COLORS.surface,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  headerBrand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  tvaBadge: {
+    backgroundColor: COLORS.accent,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  tvaBadgeText: {
+    color: COLORS.bg,
+    fontFamily: MONO_FONT,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
   headerTitle: {
     color: COLORS.textPrimary,
-    fontSize: 17,
+    fontFamily: MONO_FONT,
+    fontSize: 15,
     fontWeight: '700',
+    letterSpacing: 0.8,
   },
   headerSubtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
+    color: COLORS.accent,
+    fontFamily: MONO_FONT,
+    fontSize: 10,
+    fontWeight: '700',
   },
   body: {
     flex: 1,
@@ -290,7 +322,7 @@ const styles = StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: COLORS.borderLight,
     backgroundColor: COLORS.surface,
   },
   tabItem: {
@@ -300,11 +332,12 @@ const styles = StyleSheet.create({
   },
   tabText: {
     color: COLORS.textMuted,
-    fontSize: 13,
-    fontWeight: '600',
+    fontFamily: MONO_FONT,
+    fontSize: 12,
+    fontWeight: '700',
   },
   tabTextActive: {
     color: COLORS.accent,
-    fontWeight: '700',
+    fontWeight: '800',
   },
 });

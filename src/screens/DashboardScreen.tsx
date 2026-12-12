@@ -7,7 +7,7 @@ import {
   View,
 } from 'react-native';
 import { StoredSemester, StoredSubject } from '../db/repository';
-import { COLORS } from '../theme/tokens';
+import { COLORS, MONO_FONT } from '../theme/tokens';
 import { formatSyncTimestamp } from '../utils/formatters';
 
 interface DashboardScreenProps {
@@ -37,16 +37,19 @@ export function DashboardScreen({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.topRow}>
-        <View>
-          <Text style={styles.heading}>Subjects</Text>
-          <Text style={styles.syncTime}>
-            Last sync: {formatSyncTimestamp(activeSemester?.lastSyncedAt ?? null)}
-          </Text>
+      <View style={styles.topPanel}>
+        <View style={styles.topRow}>
+          <View>
+            <Text style={styles.tvaEyebrow}>TVA // SUBJECT MONITOR</Text>
+            <Text style={styles.heading}>TIMELINE BRANCHES</Text>
+            <Text style={styles.syncTime}>
+              LAST SYNC: {formatSyncTimestamp(activeSemester?.lastSyncedAt ?? null)}
+            </Text>
+          </View>
+          <Pressable style={styles.syncButton} onPress={onGoToSync}>
+            <Text style={styles.syncButtonText}>SYNC</Text>
+          </Pressable>
         </View>
-        <Pressable style={styles.syncButton} onPress={onGoToSync}>
-          <Text style={styles.syncButtonText}>Sync Now</Text>
-        </Pressable>
       </View>
 
       {semesters.length > 0 ? (
@@ -79,13 +82,13 @@ export function DashboardScreen({
 
       {subjects.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>No attendance synced yet</Text>
+          <Text style={styles.emptyTitle}>NO TIMELINE DATA DETECTED</Text>
           <Text style={styles.emptyDesc}>
-            Go to Login & Sync to sign in through the official Anna University
-            portal and retrieve your subject-wise attendance.
+            Open Login & Sync to authenticate on the Anna University portal and
+            load your subject-wise attendance records.
           </Text>
           <Pressable style={styles.emptyBtn} onPress={onGoToSync}>
-            <Text style={styles.emptyBtnText}>Open Login & Sync</Text>
+            <Text style={styles.emptyBtnText}>OPEN LOGIN & SYNC</Text>
           </Pressable>
         </View>
       ) : (
@@ -98,17 +101,26 @@ export function DashboardScreen({
             return (
               <Pressable
                 key={subj.id}
-                style={[styles.card, hasFailed && styles.cardFailed]}
+                style={[
+                  styles.card,
+                  !neverSynced && !isSafe && styles.cardNexus,
+                  hasFailed && styles.cardFailed,
+                ]}
                 onPress={() => onSelectSubject(subj.id)}
               >
                 <View style={styles.cardHeader}>
                   <View style={styles.cardTitleWrap}>
                     <View style={styles.codeRow}>
                       <Text style={styles.courseCode}>{subj.courseCode}</Text>
+                      {!neverSynced && !isSafe ? (
+                        <View style={styles.nexusBadge}>
+                          <Text style={styles.nexusBadgeText}>NEXUS &lt; 75%</Text>
+                        </View>
+                      ) : null}
                       {hasFailed ? (
                         <View style={styles.failedBadge}>
                           <Text style={styles.failedBadgeText}>
-                            {neverSynced ? 'SYNC FAILED' : 'STALE · SYNC FAILED'}
+                            {neverSynced ? 'SYNC FAILED' : 'STALE DATA'}
                           </Text>
                         </View>
                       ) : null}
@@ -145,13 +157,13 @@ export function DashboardScreen({
 
                 <View style={styles.cardFooter}>
                   <Text style={styles.statText}>
-                    Present: <Text style={styles.statStrong}>{subj.totalPresent}</Text>
+                    P: <Text style={styles.statStrong}>{subj.totalPresent}</Text>
                     {'  ·  '}
-                    Absent: <Text style={styles.statStrong}>{subj.totalAbsent}</Text>
+                    A: <Text style={styles.statStrong}>{subj.totalAbsent}</Text>
                     {'  ·  '}
-                    Total: <Text style={styles.statStrong}>{subj.totalClasses}</Text>
+                    TOTAL: <Text style={styles.statStrong}>{subj.totalClasses}</Text>
                   </Text>
-                  <Text style={styles.chevron}>Details →</Text>
+                  <Text style={styles.chevron}>CALENDAR &amp; SIM →</Text>
                 </View>
               </Pressable>
             );
@@ -171,32 +183,51 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 28,
   },
+  topPanel: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderBright,
+    borderRadius: 10,
+    padding: 14,
+    marginBottom: 14,
+  },
   topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+  },
+  tvaEyebrow: {
+    color: COLORS.accent,
+    fontFamily: MONO_FONT,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.2,
   },
   heading: {
     color: COLORS.textPrimary,
-    fontSize: 22,
+    fontFamily: MONO_FONT,
+    fontSize: 19,
     fontWeight: '700',
+    marginTop: 2,
   },
   syncTime: {
     color: COLORS.textSecondary,
-    fontSize: 12,
-    marginTop: 2,
+    fontFamily: MONO_FONT,
+    fontSize: 11,
+    marginTop: 4,
   },
   syncButton: {
     backgroundColor: COLORS.accent,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
   },
   syncButtonText: {
     color: COLORS.bg,
+    fontFamily: MONO_FONT,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
+    letterSpacing: 0.8,
   },
   semesterRow: {
     gap: 8,
@@ -205,8 +236,8 @@ const styles = StyleSheet.create({
   semChip: {
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 8,
-    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: 6,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
   },
@@ -216,23 +247,25 @@ const styles = StyleSheet.create({
   },
   semChipText: {
     color: COLORS.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
+    fontFamily: MONO_FONT,
+    fontSize: 11,
+    fontWeight: '700',
   },
   semChipTextActive: {
     color: COLORS.textPrimary,
   },
   emptyCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
+    borderRadius: 10,
     padding: 20,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderLight,
     marginTop: 8,
   },
   emptyTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 16,
+    color: COLORS.accent,
+    fontFamily: MONO_FONT,
+    fontSize: 14,
     fontWeight: '700',
   },
   emptyDesc: {
@@ -245,23 +278,27 @@ const styles = StyleSheet.create({
     marginTop: 14,
     backgroundColor: COLORS.accent,
     paddingVertical: 11,
-    borderRadius: 10,
+    borderRadius: 8,
     alignItems: 'center',
   },
   emptyBtnText: {
     color: COLORS.bg,
+    fontFamily: MONO_FONT,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   list: {
     gap: 10,
   },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: 12,
+    borderRadius: 10,
     padding: 14,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderLight,
+  },
+  cardNexus: {
+    borderColor: '#991B1B',
   },
   cardFailed: {
     borderColor: COLORS.warning,
@@ -279,11 +316,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
   },
   courseCode: {
     color: COLORS.accent,
+    fontFamily: MONO_FONT,
     fontSize: 12,
+    fontWeight: '700',
+  },
+  nexusBadge: {
+    backgroundColor: COLORS.dangerBg,
+    borderWidth: 1,
+    borderColor: '#7F1D1D',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  nexusBadgeText: {
+    color: COLORS.danger,
+    fontFamily: MONO_FONT,
+    fontSize: 9,
     fontWeight: '700',
   },
   failedBadge: {
@@ -294,7 +346,8 @@ const styles = StyleSheet.create({
   },
   failedBadgeText: {
     color: COLORS.warning,
-    fontSize: 10,
+    fontFamily: MONO_FONT,
+    fontSize: 9,
     fontWeight: '700',
   },
   courseTitle: {
@@ -306,20 +359,25 @@ const styles = StyleSheet.create({
   percPill: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
-    minWidth: 58,
+    borderRadius: 6,
+    borderWidth: 1,
+    minWidth: 62,
     alignItems: 'center',
   },
   percPillSafe: {
     backgroundColor: COLORS.safeBg,
+    borderColor: '#1B5E3A',
   },
   percPillDanger: {
     backgroundColor: COLORS.dangerBg,
+    borderColor: '#7F1D1D',
   },
   percPillNeutral: {
     backgroundColor: COLORS.surfaceElevated,
+    borderColor: COLORS.border,
   },
   percText: {
+    fontFamily: MONO_FONT,
     fontSize: 15,
     fontWeight: '700',
   },
@@ -343,15 +401,17 @@ const styles = StyleSheet.create({
   },
   statText: {
     color: COLORS.textSecondary,
-    fontSize: 12,
+    fontFamily: MONO_FONT,
+    fontSize: 11,
   },
   statStrong: {
     color: COLORS.textPrimary,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   chevron: {
     color: COLORS.accent,
-    fontSize: 12,
-    fontWeight: '600',
+    fontFamily: MONO_FONT,
+    fontSize: 11,
+    fontWeight: '700',
   },
 });

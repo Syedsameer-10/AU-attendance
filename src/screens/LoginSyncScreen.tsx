@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { WebView, WebViewMessageEvent, WebViewNavigation } from 'react-native-webview';
+import { TempadClockLoader } from '../components/TempadClockLoader';
 import {
   ensureEnrolledSubjects,
   markSemesterSynced,
@@ -27,7 +28,7 @@ import {
   clearAuthenticatedSession,
   recordAuthenticatedSession,
 } from '../storage/secureSession';
-import { COLORS } from '../theme/tokens';
+import { COLORS, MONO_FONT } from '../theme/tokens';
 
 type WebViewHandle = {
   injectJavaScript: (script: string) => void;
@@ -336,6 +337,15 @@ export function LoginSyncScreen({
           sharedCookiesEnabled
           thirdPartyCookiesEnabled
         />
+
+        {syncing ? (
+          <View style={styles.syncOverlay}>
+            <TempadClockLoader
+              greeting="HOWDY!"
+              message={progressText ?? 'SYNCING TIMELINE...'}
+            />
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -411,9 +421,10 @@ const styles = StyleSheet.create({
   },
   syncBtnText: {
     color: COLORS.bg,
+    fontFamily: MONO_FONT,
     fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.4,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   reloadBtn: {
     backgroundColor: COLORS.surfaceElevated,
@@ -459,5 +470,17 @@ const styles = StyleSheet.create({
   },
   webViewBox: {
     flex: 1,
+    position: 'relative',
+  },
+  syncOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(9, 6, 4, 0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
   },
 });

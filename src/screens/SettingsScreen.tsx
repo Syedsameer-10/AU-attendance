@@ -16,7 +16,7 @@ import {
   scheduleWeekdayMorningReminders,
 } from '../notifications/scheduler';
 import { clearAuthenticatedSession } from '../storage/secureSession';
-import { COLORS } from '../theme/tokens';
+import { COLORS, MONO_FONT } from '../theme/tokens';
 import { formatSyncTimestamp } from '../utils/formatters';
 
 interface SettingsScreenProps {
@@ -165,16 +165,18 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   heading: {
-    color: COLORS.textPrimary,
-    fontSize: 22,
+    color: COLORS.accent,
+    fontFamily: MONO_FONT,
+    fontSize: 19,
     fontWeight: '700',
+    letterSpacing: 1,
   },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: 12,
+    borderRadius: 10,
     padding: 14,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderLight,
     gap: 10,
   },
   row: {
