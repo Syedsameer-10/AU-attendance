@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { WebView, WebViewMessageEvent } from 'react-native-webview';
+import { WebView, WebViewMessageEvent, WebViewNavigation } from 'react-native-webview';
 import { normalizeStudentAttendance } from './src/portal/parser';
 import { buildPocFetchScript, PORTAL_BASE_URL } from './src/portal/pocScripts';
 import {
@@ -34,8 +34,16 @@ type PocMessage =
       message: string;
     };
 
+type WebViewHandle = {
+  injectJavaScript: (script: string) => void;
+};
+
+const PortalWebView = WebView as unknown as React.ComponentType<
+  Record<string, unknown> & { ref?: React.Ref<WebViewHandle> }
+>;
+
 export default function App() {
-  const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<WebViewHandle>(null);
 
   const [currentUrl, setCurrentUrl] = useState<string>(PORTAL_BASE_URL);
   const [showWebView, setShowWebView] = useState<boolean>(true);
@@ -127,10 +135,12 @@ export default function App() {
 
       {/* Keep WebView mounted so its authenticated cookie jar stays alive */}
       <View style={[styles.webViewWrapper, !showWebView && styles.hidden]}>
-        <WebView
+        <PortalWebView
           ref={webViewRef}
           source={{ uri: PORTAL_BASE_URL }}
-          onNavigationStateChange={(navState) => setCurrentUrl(navState.url)}
+          onNavigationStateChange={(navState: WebViewNavigation) =>
+            setCurrentUrl(navState.url)
+          }
           onMessage={handleMessage}
           javaScriptEnabled
           domStorageEnabled
