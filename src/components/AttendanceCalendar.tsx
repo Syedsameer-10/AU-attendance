@@ -38,11 +38,10 @@ const MONTH_NAMES = [
   'DEC',
 ];
 
-const WEEKDAY_HEADERS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const WEEKDAY_HEADERS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
 function parsePortalDate(dateStr: string): Date | null {
   const trimmed = dateStr.trim().toUpperCase();
-  // Format: "09-DEC-26" or "09-DEC-2026"
   const parts = trimmed.split('-');
   if (parts.length === 3) {
     const day = Number(parts[0]);
@@ -136,150 +135,198 @@ export function AttendanceCalendar({ records }: AttendanceCalendarProps) {
   const selectedRecords = selectedKey ? byDateKey.get(selectedKey) ?? [] : [];
 
   return (
-    <View style={styles.container}>
-      <View style={styles.monthBar}>
-        <Pressable style={styles.navBtn} onPress={goToPrevMonth}>
-          <Text style={styles.navBtnText}>‹</Text>
-        </Pressable>
-        <Text style={styles.monthTitle}>
-          {MONTH_NAMES[viewMonth]} {viewYear}
+    <View style={styles.crtFrame}>
+      <View style={styles.invertedHeader}>
+        <Text style={styles.invertedHeaderText}>
+          CHRONOLOGY MATRIX // TAP DATE
         </Text>
-        <Pressable style={styles.navBtn} onPress={goToNextMonth}>
-          <Text style={styles.navBtnText}>›</Text>
-        </Pressable>
       </View>
 
-      <View style={styles.weekRow}>
-        {WEEKDAY_HEADERS.map((wd) => (
-          <Text key={wd} style={styles.weekHeader}>
-            {wd}
+      <View style={styles.innerPad}>
+        <View style={styles.monthBar}>
+          <Pressable style={styles.navBtn} onPress={goToPrevMonth}>
+            <Text style={styles.navBtnText}>‹</Text>
+          </Pressable>
+          <Text style={styles.monthTitle}>
+            {MONTH_NAMES[viewMonth]} {viewYear}
           </Text>
-        ))}
-      </View>
+          <Pressable style={styles.navBtn} onPress={goToNextMonth}>
+            <Text style={styles.navBtnText}>›</Text>
+          </Pressable>
+        </View>
 
-      <View style={styles.grid}>
-        {cells.map((cell, idx) => {
-          if (!cell.day || !cell.key) {
-            return <View key={`empty-${idx}`} style={styles.cellEmpty} />;
-          }
+        <View style={styles.weekRow}>
+          {WEEKDAY_HEADERS.map((wd) => (
+            <Text key={wd} style={styles.weekHeader}>
+              {wd}
+            </Text>
+          ))}
+        </View>
 
-          const dayRecords = byDateKey.get(cell.key) ?? [];
-          const hasClasses = dayRecords.length > 0;
-          const presentCount = dayRecords.filter((r) => r.status === 'P').length;
-          const absentCount = dayRecords.filter((r) => r.status === 'A').length;
-
-          const isSelected = cell.key === selectedKey;
-
-          let statusStyle = styles.cellNoClass;
-          let dotColor: string | null = null;
-          if (hasClasses) {
-            if (absentCount === 0) {
-              statusStyle = styles.cellPresent;
-              dotColor = COLORS.safe;
-            } else if (presentCount === 0) {
-              statusStyle = styles.cellAbsent;
-              dotColor = COLORS.danger;
-            } else {
-              statusStyle = styles.cellMixed;
-              dotColor = COLORS.warning;
+        <View style={styles.grid}>
+          {cells.map((cell, idx) => {
+            if (!cell.day || !cell.key) {
+              return <View key={`empty-${idx}`} style={styles.cellEmpty} />;
             }
-          }
 
-          return (
-            <Pressable
-              key={cell.key}
-              style={[
-                styles.cell,
-                statusStyle,
-                isSelected && styles.cellSelected,
-              ]}
-              onPress={() => setSelectedKey(cell.key)}
-            >
-              <Text
-                style={[
-                  styles.cellDayText,
-                  hasClasses && styles.cellDayActive,
-                  isSelected && styles.cellDaySelected,
-                ]}
-              >
-                {cell.day}
-              </Text>
-              {dotColor ? (
-                <View style={[styles.dot, { backgroundColor: dotColor }]} />
-              ) : (
-                <View style={styles.dotPlaceholder} />
-              )}
-            </Pressable>
-          );
-        })}
-      </View>
+            const dayRecords = byDateKey.get(cell.key) ?? [];
+            const hasClasses = dayRecords.length > 0;
+            const presentCount = dayRecords.filter((r) => r.status === 'P').length;
+            const absentCount = dayRecords.filter((r) => r.status === 'A').length;
+            const isSelected = cell.key === selectedKey;
 
-      <View style={styles.legendRow}>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: COLORS.safe }]} />
-          <Text style={styles.legendText}>ALL PRESENT</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: COLORS.warning }]} />
-          <Text style={styles.legendText}>MIXED</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: COLORS.danger }]} />
-          <Text style={styles.legendText}>ABSENT</Text>
-        </View>
-      </View>
+            let statusStyle = styles.cellNoClass;
+            let dotColor: string | null = null;
+            if (hasClasses) {
+              if (absentCount === 0) {
+                statusStyle = styles.cellPresent;
+                dotColor = COLORS.safe;
+              } else if (presentCount === 0) {
+                statusStyle = styles.cellAbsent;
+                dotColor = COLORS.danger;
+              } else {
+                statusStyle = styles.cellMixed;
+                dotColor = COLORS.warning;
+              }
+            }
 
-      <View style={styles.detailBox}>
-        <Text style={styles.detailHeader}>
-          {selectedKey
-            ? `TIMELINE LOG // ${selectedRecords[0]?.date ?? selectedKey}`
-            : 'SELECT A DATE ON CALENDAR'}
-        </Text>
-
-        {selectedRecords.length === 0 ? (
-          <Text style={styles.emptyDetailText}>
-            No classes recorded on this date.
-          </Text>
-        ) : (
-          selectedRecords.map((item, idx) => {
-            const isPresent = item.status === 'P';
             return (
-              <View
-                key={`${item.refId}-${item.period}-${idx}`}
-                style={styles.periodRow}
+              <Pressable
+                key={cell.key}
+                style={[
+                  styles.cell,
+                  statusStyle,
+                  isSelected && styles.cellSelected,
+                ]}
+                onPress={() => setSelectedKey(cell.key)}
               >
-                <View style={styles.periodLeft}>
-                  <View style={styles.periodTag}>
-                    <Text style={styles.periodTagText}>P{item.period}</Text>
-                  </View>
-                  <Text style={styles.periodMode}>
-                    {getClassModeLabel(item.classMode)}
-                  </Text>
-                </View>
                 <Text
                   style={[
-                    styles.periodStatus,
-                    isPresent ? styles.safeText : styles.dangerText,
+                    styles.cellDayText,
+                    hasClasses && styles.cellDayActive,
+                    isSelected && styles.cellDaySelected,
                   ]}
                 >
-                  {isPresent
-                    ? 'ATTENDED'
-                    : item.status === 'A'
-                    ? 'ABSENT'
-                    : item.status}
+                  {String(cell.day).padStart(2, '0')}
                 </Text>
-              </View>
+                {dotColor ? (
+                  <View
+                    style={[
+                      styles.dot,
+                      {
+                        backgroundColor: isSelected ? COLORS.bg : dotColor,
+                      },
+                    ]}
+                  />
+                ) : (
+                  <View style={styles.dotPlaceholder} />
+                )}
+              </Pressable>
             );
-          })
-        )}
+          })}
+        </View>
+
+        <View style={styles.legendRow}>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: COLORS.safe }]} />
+            <Text style={styles.legendText}>PRESENT</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View
+              style={[styles.legendDot, { backgroundColor: COLORS.warning }]}
+            />
+            <Text style={styles.legendText}>MIXED</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View
+              style={[styles.legendDot, { backgroundColor: COLORS.danger }]}
+            />
+            <Text style={styles.legendText}>ABSENT</Text>
+          </View>
+        </View>
+
+        {/* Retro TVA Terminal Event Table for Selected Date */}
+        <View style={styles.logTable}>
+          <View style={styles.logTitleBar}>
+            <Text style={styles.logTitle}>
+              EVENT# // {selectedRecords[0]?.date ?? selectedKey ?? 'NONE'}
+            </Text>
+            <Text style={styles.logCount}>
+              {selectedRecords.length} UNITS
+            </Text>
+          </View>
+
+          <View style={styles.tableHeaderRow}>
+            <Text style={[styles.tableColHead, { width: 52 }]}>PERIOD</Text>
+            <Text style={[styles.tableColHead, { flex: 1 }]}>MODE</Text>
+            <Text style={[styles.tableColHead, { textAlign: 'right' }]}>
+              STATUS
+            </Text>
+          </View>
+
+          {selectedRecords.length === 0 ? (
+            <Text style={styles.emptyDetailText}>
+              -- NO TIMELINE EVENTS ON THIS DATE --
+            </Text>
+          ) : (
+            selectedRecords.map((item, idx) => {
+              const isPresent = item.status === 'P';
+              return (
+                <View
+                  key={`${item.refId}-${item.period}-${idx}`}
+                  style={styles.tableRow}
+                >
+                  <Text style={[styles.tablePeriod, { width: 52 }]}>
+                    P-{item.period}
+                  </Text>
+                  <Text style={[styles.tableMode, { flex: 1 }]}>
+                    {getClassModeLabel(item.classMode)}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.tableStatus,
+                      isPresent ? styles.safeText : styles.dangerText,
+                    ]}
+                  >
+                    {isPresent
+                      ? 'ATTENDED'
+                      : item.status === 'A'
+                      ? 'ABSENT'
+                      : item.status}
+                  </Text>
+                </View>
+              );
+            })
+          )}
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    marginTop: 10,
+  crtFrame: {
+    borderWidth: 1.5,
+    borderColor: COLORS.borderBright,
+    borderRadius: 8,
+    backgroundColor: COLORS.bg,
+    overflow: 'hidden',
+  },
+  invertedHeader: {
+    backgroundColor: COLORS.accent,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+  },
+  invertedHeaderText: {
+    color: COLORS.bg,
+    fontFamily: MONO_FONT,
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1.1,
+  },
+  innerPad: {
+    padding: 10,
   },
   monthBar: {
     flexDirection: 'row',
@@ -289,30 +336,34 @@ const styles = StyleSheet.create({
   },
   navBtn: {
     width: 34,
-    height: 30,
-    borderRadius: 6,
+    height: 28,
+    borderRadius: 4,
     backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: COLORS.borderBright,
     alignItems: 'center',
     justifyContent: 'center',
   },
   navBtnText: {
     color: COLORS.accent,
-    fontSize: 18,
-    fontWeight: '700',
-    lineHeight: 20,
+    fontFamily: MONO_FONT,
+    fontSize: 16,
+    fontWeight: '800',
+    lineHeight: 19,
   },
   monthTitle: {
     color: COLORS.textPrimary,
     fontFamily: MONO_FONT,
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: 1.2,
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 1.4,
   },
   weekRow: {
     flexDirection: 'row',
-    marginBottom: 6,
+    marginBottom: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    paddingBottom: 4,
   },
   weekHeader: {
     flex: 1,
@@ -320,7 +371,7 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontFamily: MONO_FONT,
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   grid: {
     flexDirection: 'row',
@@ -328,68 +379,68 @@ const styles = StyleSheet.create({
   },
   cellEmpty: {
     width: '14.285%',
-    aspectRatio: 1,
+    aspectRatio: 1.05,
     padding: 2,
   },
   cell: {
     width: '14.285%',
-    aspectRatio: 1,
+    aspectRatio: 1.05,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 6,
+    borderRadius: 4,
     borderWidth: 1,
-    borderColor: 'transparent',
-    paddingVertical: 2,
+    borderColor: 'rgba(68, 38, 14, 0.35)',
   },
   cellNoClass: {
     backgroundColor: 'transparent',
   },
   cellPresent: {
     backgroundColor: COLORS.safeBg,
-    borderColor: '#1B5E3A',
+    borderColor: '#1E6B3A',
   },
   cellAbsent: {
     backgroundColor: COLORS.dangerBg,
-    borderColor: '#7F1D1D',
+    borderColor: '#8B1D14',
   },
   cellMixed: {
     backgroundColor: COLORS.warningBg,
-    borderColor: '#78350F',
+    borderColor: '#8A5A0A',
   },
   cellSelected: {
-    borderColor: COLORS.accent,
-    borderWidth: 2,
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.textPrimary,
+    borderWidth: 1.5,
   },
   cellDayText: {
     color: COLORS.textMuted,
     fontFamily: MONO_FONT,
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '700',
   },
   cellDayActive: {
     color: COLORS.textPrimary,
-    fontWeight: '700',
   },
   cellDaySelected: {
-    color: COLORS.accent,
+    color: COLORS.bg,
+    fontWeight: '900',
   },
   dot: {
     width: 5,
-    height: 5,
-    borderRadius: 3,
+    height: 3,
+    borderRadius: 1,
     marginTop: 2,
   },
   dotPlaceholder: {
     width: 5,
-    height: 5,
+    height: 3,
     marginTop: 2,
   },
   legendRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 14,
-    marginTop: 10,
-    marginBottom: 12,
+    marginTop: 8,
+    marginBottom: 10,
   },
   legendItem: {
     flexDirection: 'row',
@@ -397,73 +448,84 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   legendDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    width: 8,
+    height: 4,
+    borderRadius: 1,
   },
   legendText: {
     color: COLORS.textSecondary,
     fontFamily: MONO_FONT,
     fontSize: 9,
-    letterSpacing: 0.5,
+    fontWeight: '700',
   },
-  detailBox: {
-    backgroundColor: COLORS.surfaceElevated,
-    borderRadius: 8,
+  logTable: {
     borderWidth: 1,
     borderColor: COLORS.borderLight,
-    padding: 12,
+    borderRadius: 6,
+    backgroundColor: COLORS.surface,
+    padding: 10,
   },
-  detailHeader: {
+  logTitleBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  logTitle: {
     color: COLORS.accent,
     fontFamily: MONO_FONT,
     fontSize: 11,
+    fontWeight: '800',
+  },
+  logCount: {
+    color: COLORS.textMuted,
+    fontFamily: MONO_FONT,
+    fontSize: 10,
     fontWeight: '700',
+  },
+  tableHeaderRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderLight,
+    paddingBottom: 4,
+    marginBottom: 4,
+  },
+  tableColHead: {
+    color: COLORS.textMuted,
+    fontFamily: MONO_FONT,
+    fontSize: 9,
+    fontWeight: '800',
     letterSpacing: 0.8,
-    marginBottom: 8,
   },
   emptyDetailText: {
     color: COLORS.textSecondary,
     fontFamily: MONO_FONT,
-    fontSize: 12,
+    fontSize: 11,
+    paddingVertical: 6,
+    textAlign: 'center',
   },
-  periodRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 7,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-  },
-  periodLeft: {
+  tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(68, 38, 14, 0.45)',
   },
-  periodTag: {
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.borderLight,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  periodTagText: {
+  tablePeriod: {
     color: COLORS.accent,
     fontFamily: MONO_FONT,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
   },
-  periodMode: {
+  tableMode: {
     color: COLORS.textPrimary,
     fontFamily: MONO_FONT,
-    fontSize: 12,
+    fontSize: 11,
   },
-  periodStatus: {
+  tableStatus: {
     fontFamily: MONO_FONT,
     fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.6,
+    fontWeight: '800',
   },
   safeText: {
     color: COLORS.safe,

@@ -99,7 +99,9 @@ export function SettingsScreen({
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.heading}>Settings</Text>
+      <View style={styles.banner}>
+        <Text style={styles.bannerText}>TEMPAD CONFIGURATION // SETTINGS</Text>
+      </View>
 
       {feedback ? (
         <View style={styles.feedbackBox}>
@@ -110,10 +112,10 @@ export function SettingsScreen({
       <View style={styles.card}>
         <View style={styles.row}>
           <View style={styles.rowText}>
-            <Text style={styles.cardTitle}>Weekday 8:00 AM Reminder</Text>
+            <Text style={styles.cardTitle}>WEEKDAY 08:00 ALERT</Text>
             <Text style={styles.cardDesc}>
-              Monday–Friday local notification ("Good morning! Time to sync
-              your Anna University attendance."). No notifications on weekends.
+              Monday–Friday reminder ("Good morning! Time to sync your Anna
+              University attendance."). Silent on weekends.
             </Text>
           </View>
           <Switch
@@ -125,30 +127,29 @@ export function SettingsScreen({
         </View>
 
         <Text style={styles.meta}>
-          Active weekday schedules: {scheduledCount} / 5
+          ACTIVE WEEKDAY TRIGGERS: {scheduledCount} / 5
         </Text>
 
-        <Pressable style={styles.secondaryBtn} onPress={handleTestNotification}>
-          <Text style={styles.secondaryBtnText}>Send Test Notification</Text>
+        <Pressable style={styles.greenBtn} onPress={handleTestNotification}>
+          <Text style={styles.greenBtnText}>[ SEND TEST NOTIFICATION ]</Text>
         </Pressable>
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Portal Session</Text>
+        <Text style={styles.cardTitle}>SESSION STATUS</Text>
         <Text style={styles.cardDesc}>
-          Last authenticated: {formatSyncTimestamp(lastAuthAt)}
+          LAST AUTHENTICATED: {formatSyncTimestamp(lastAuthAt)}
         </Text>
-        <Pressable style={styles.secondaryBtn} onPress={handleResetAuthMarker}>
-          <Text style={styles.secondaryBtnText}>Reset Daily Auth Status</Text>
+        <Pressable style={styles.amberBtn} onPress={handleResetAuthMarker}>
+          <Text style={styles.amberBtnText}>[ RESET DAILY AUTH MARKER ]</Text>
         </Pressable>
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>About</Text>
+        <Text style={styles.cardTitle}>SYSTEM SPEC</Text>
         <Text style={styles.cardDesc}>
-          Anna University Attendance Tracker · Offline-first local SQLite
-          storage · Official portal WebView authentication (never stores
-          passwords).
+          TVA TEMPAD // AU ATTENDANCE TRACKER · OFFLINE SQLITE CACHE · ZERO
+          CREDENTIAL STORAGE
         </Text>
       </View>
     </ScrollView>
@@ -161,23 +162,31 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
   },
   content: {
-    padding: 16,
-    gap: 14,
+    padding: 12,
+    gap: 12,
+    paddingBottom: 24,
   },
-  heading: {
-    color: COLORS.accent,
+  banner: {
+    backgroundColor: COLORS.accent,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 4,
+    alignItems: 'center',
+  },
+  bannerText: {
+    color: COLORS.bg,
     fontFamily: MONO_FONT,
-    fontSize: 19,
-    fontWeight: '700',
-    letterSpacing: 1,
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1.1,
   },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: 10,
-    padding: 14,
+    borderRadius: 8,
+    padding: 13,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
-    gap: 10,
+    gap: 9,
   },
   row: {
     flexDirection: 'row',
@@ -189,40 +198,65 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cardTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
+    color: COLORS.accent,
+    fontFamily: MONO_FONT,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.8,
   },
   cardDesc: {
     color: COLORS.textSecondary,
-    fontSize: 12,
-    lineHeight: 18,
+    fontFamily: MONO_FONT,
+    fontSize: 11,
+    lineHeight: 16,
     marginTop: 4,
   },
   meta: {
     color: COLORS.textMuted,
-    fontSize: 12,
+    fontFamily: MONO_FONT,
+    fontSize: 10,
+    fontWeight: '700',
   },
-  secondaryBtn: {
-    backgroundColor: COLORS.surfaceElevated,
+  greenBtn: {
+    backgroundColor: COLORS.safeBg,
+    borderWidth: 1.5,
+    borderColor: COLORS.safe,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: 4,
     alignItems: 'center',
   },
-  secondaryBtnText: {
+  greenBtnText: {
+    color: COLORS.safe,
+    fontFamily: MONO_FONT,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  amberBtn: {
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderBright,
+    paddingVertical: 10,
+    borderRadius: 4,
+    alignItems: 'center',
+  },
+  amberBtnText: {
     color: COLORS.accent,
-    fontSize: 13,
-    fontWeight: '600',
+    fontFamily: MONO_FONT,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   feedbackBox: {
     backgroundColor: COLORS.surfaceElevated,
-    borderRadius: 10,
-    padding: 12,
+    borderRadius: 6,
+    padding: 10,
     borderWidth: 1,
-    borderColor: COLORS.accentDark,
+    borderColor: COLORS.borderBright,
   },
   feedbackText: {
     color: COLORS.textPrimary,
-    fontSize: 12,
+    fontFamily: MONO_FONT,
+    fontSize: 11,
   },
 });

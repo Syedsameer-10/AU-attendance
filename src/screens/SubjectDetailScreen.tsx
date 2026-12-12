@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { AttendanceCalendar } from '../components/AttendanceCalendar';
+import { SacredTimelineMonitor } from '../components/SacredTimelineMonitor';
 import { StoredSubject } from '../db/repository';
 import { NormalizedAttendanceRecord } from '../portal/types';
 import {
@@ -39,10 +40,10 @@ export function SubjectDetailScreen({
     <View style={styles.container}>
       <View style={styles.topBar}>
         <Pressable style={styles.backBtn} onPress={onBack}>
-          <Text style={styles.backText}>← TIMELINE</Text>
+          <Text style={styles.backText}>← [ RETURN ]</Text>
         </Pressable>
         <View style={styles.tvaTag}>
-          <Text style={styles.tvaTagText}>TVA // {subject.courseCode}</Text>
+          <Text style={styles.tvaTagText}>{subject.courseCode}</Text>
         </View>
       </View>
 
@@ -51,34 +52,26 @@ export function SubjectDetailScreen({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.heroCard}>
-          <View style={styles.heroTopRow}>
-            <Text style={styles.heroLabel}>SUBJECT FILE</Text>
-            <View
-              style={[
-                styles.statusBadge,
-                isSafe ? styles.statusSafe : styles.statusDanger,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.statusBadgeText,
-                  isSafe ? styles.safeText : styles.dangerText,
-                ]}
-              >
-                {isSafe ? 'ON TIMELINE (≥ 75%)' : 'WARNING! NEXUS EVENT (< 75%)'}
-              </Text>
-            </View>
-          </View>
+        {/* Sacred Timeline Monitor showing current branch + 4 What-If curves */}
+        <SacredTimelineMonitor
+          title={`SUBJECT FILE // ${subject.courseCode}`}
+          subtitle={
+            isSafe ? 'ON TIMELINE (≥ 75%)' : 'WARNING! NEXUS EVENT (< 75%)'
+          }
+          isNexusWarning={!isSafe}
+          attendancePerc={subject.attendancePerc}
+          predictedPercs={predictions.map((p) => p.predictedPercentage)}
+        />
 
+        <View style={styles.titleBlock}>
           <Text style={styles.title}>{subject.courseTitle}</Text>
           {subject.facultyName ? (
             <Text style={styles.faculty}>HANDLER: {subject.facultyName}</Text>
           ) : null}
           <Text style={styles.syncMeta}>
-            SYNCED: {formatSyncTimestamp(subject.lastSyncedAt)}
+            LAST SYNC: {formatSyncTimestamp(subject.lastSyncedAt)}
             {subject.syncStatus === 'failed'
-              ? ` · SYNC FAILED (${subject.lastError ?? 'ERROR'})`
+              ? ` · FAILED (${subject.lastError ?? 'ERROR'})`
               : ''}
           </Text>
         </View>
@@ -128,30 +121,35 @@ export function SubjectDetailScreen({
           </View>
         </View>
 
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>CHRONOLOGY CALENDAR</Text>
-          <Text style={styles.sectionSubtitle}>
-            Tap any highlighted date to inspect period-wise attendance.
-          </Text>
+        {/* Retro CRT Calendar Matrix */}
+        <View style={styles.sectionGap}>
           <AttendanceCalendar records={records} />
         </View>
 
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>BRANCH SIMULATOR (WHAT-IF)</Text>
-          <Text style={styles.sectionSubtitle}>
-            Projected percentage if you miss the next 1–4 classes (read-only).
-          </Text>
+        {/* Retro CRT Branch Simulator */}
+        <View style={styles.simFrame}>
+          <View style={styles.simBanner}>
+            <Text style={styles.simBannerText}>
+              BRANCH SIMULATOR // WHAT-IF (READ-ONLY)
+            </Text>
+          </View>
 
           <View style={styles.predList}>
             {predictions.map((p) => (
-              <View key={p.missedClasses} style={styles.predRow}>
+              <View
+                key={p.missedClasses}
+                style={[
+                  styles.predRow,
+                  p.isAboveThreshold ? styles.predRowSafe : styles.predRowDanger,
+                ]}
+              >
                 <View>
                   <Text style={styles.predLabel}>
                     MISS NEXT {p.missedClasses}{' '}
                     {p.missedClasses === 1 ? 'CLASS' : 'CLASSES'}
                   </Text>
                   <Text style={styles.predSub}>
-                    {p.projectedPresent} / {p.projectedTotal} UNITS
+                    {p.projectedPresent} / {p.projectedTotal} CONDUCTED UNITS
                   </Text>
                 </View>
 
@@ -191,110 +189,79 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: COLORS.borderLight,
     backgroundColor: COLORS.surface,
   },
   backBtn: {
+    paddingHorizontal: 8,
     paddingVertical: 4,
-    paddingRight: 12,
+    borderWidth: 1,
+    borderColor: COLORS.borderBright,
+    borderRadius: 4,
   },
   backText: {
     color: COLORS.accent,
     fontFamily: MONO_FONT,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
   },
   tvaTag: {
-    borderWidth: 1,
-    borderColor: COLORS.borderBright,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    backgroundColor: COLORS.accent,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 4,
   },
   tvaTagText: {
-    color: COLORS.accent,
+    color: COLORS.bg,
     fontFamily: MONO_FONT,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '900',
   },
   scroll: {
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 32,
+    padding: 12,
+    paddingBottom: 28,
   },
-  heroCard: {
+  titleBlock: {
+    marginTop: 10,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.borderBright,
-    borderRadius: 10,
-    padding: 14,
-  },
-  heroTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 8,
-  },
-  heroLabel: {
-    color: COLORS.textMuted,
-    fontFamily: MONO_FONT,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1,
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
-    borderWidth: 1,
-  },
-  statusSafe: {
-    backgroundColor: COLORS.safeBg,
-    borderColor: '#1B5E3A',
-  },
-  statusDanger: {
-    backgroundColor: COLORS.dangerBg,
-    borderColor: '#7F1D1D',
-  },
-  statusBadgeText: {
-    fontFamily: MONO_FONT,
-    fontSize: 10,
-    fontWeight: '700',
+    borderColor: COLORS.borderLight,
+    borderRadius: 6,
+    padding: 12,
   },
   title: {
     color: COLORS.textPrimary,
-    fontSize: 19,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '800',
   },
   faculty: {
     color: COLORS.textSecondary,
     fontFamily: MONO_FONT,
-    fontSize: 11,
-    marginTop: 6,
+    fontSize: 10,
+    marginTop: 5,
   },
   syncMeta: {
     color: COLORS.textMuted,
     fontFamily: MONO_FONT,
     fontSize: 10,
-    marginTop: 4,
+    marginTop: 3,
   },
   summaryGrid: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
+    gap: 6,
+    marginTop: 10,
   },
   summaryBox: {
     flex: 1,
     backgroundColor: COLORS.surface,
-    borderRadius: 8,
-    padding: 10,
+    borderRadius: 6,
+    padding: 9,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
     alignItems: 'center',
@@ -303,25 +270,26 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontFamily: MONO_FONT,
     fontSize: 9,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   boxValue: {
     color: COLORS.textPrimary,
     fontFamily: MONO_FONT,
-    fontSize: 17,
-    fontWeight: '700',
-    marginTop: 4,
+    fontSize: 16,
+    fontWeight: '800',
+    marginTop: 3,
   },
   secondaryRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 8,
+    gap: 6,
+    marginTop: 6,
   },
   miniBox: {
     flex: 1,
     backgroundColor: COLORS.surface,
-    borderRadius: 8,
-    padding: 10,
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     borderWidth: 1,
     borderColor: COLORS.border,
     flexDirection: 'row',
@@ -332,59 +300,68 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontFamily: MONO_FONT,
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   miniValue: {
     color: COLORS.textPrimary,
     fontFamily: MONO_FONT,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
   },
-  sectionCard: {
+  sectionGap: {
+    marginTop: 12,
+  },
+  simFrame: {
+    marginTop: 12,
+    borderWidth: 1.5,
+    borderColor: COLORS.borderBright,
+    borderRadius: 8,
     backgroundColor: COLORS.surface,
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.borderLight,
-    marginTop: 14,
+    overflow: 'hidden',
   },
-  sectionTitle: {
-    color: COLORS.accent,
+  simBanner: {
+    backgroundColor: COLORS.accent,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+  },
+  simBannerText: {
+    color: COLORS.bg,
     fontFamily: MONO_FONT,
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-  },
-  sectionSubtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginTop: 4,
-    lineHeight: 17,
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1,
   },
   predList: {
-    marginTop: 12,
+    padding: 10,
     gap: 8,
   },
   predRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: 5,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 8,
     padding: 10,
+  },
+  predRowSafe: {
+    backgroundColor: COLORS.safeBg,
+    borderColor: '#1E6B3A',
+  },
+  predRowDanger: {
+    backgroundColor: COLORS.dangerBg,
+    borderColor: '#8B1D14',
   },
   predLabel: {
     color: COLORS.textPrimary,
     fontFamily: MONO_FONT,
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
   },
   predSub: {
     color: COLORS.textSecondary,
     fontFamily: MONO_FONT,
-    fontSize: 10,
+    fontSize: 9,
     marginTop: 2,
   },
   predRight: {
@@ -392,13 +369,13 @@ const styles = StyleSheet.create({
   },
   predPerc: {
     fontFamily: MONO_FONT,
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '800',
   },
   predBadge: {
     fontFamily: MONO_FONT,
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 9,
+    fontWeight: '800',
     marginTop: 1,
   },
   safeText: {

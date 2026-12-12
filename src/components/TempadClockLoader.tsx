@@ -1,11 +1,17 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import Svg, {
+  Circle,
+  Ellipse,
+  Line,
+  Path,
+  Rect,
+} from 'react-native-svg';
 import { COLORS, MONO_FONT } from '../theme/tokens';
 
 interface TempadClockLoaderProps {
   greeting?: string;
   message?: string;
-  compact?: boolean;
 }
 
 const TICK_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
@@ -13,11 +19,11 @@ const TICK_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
 export function TempadClockLoader({
   greeting = 'HOWDY!',
   message = 'SYNCING TIMELINE...',
-  compact = false,
 }: TempadClockLoaderProps) {
   const minuteSpin = useRef(new Animated.Value(0)).current;
   const hourSpin = useRef(new Animated.Value(0)).current;
   const floatAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(0.65)).current;
 
   useEffect(() => {
     const minuteLoop = Animated.loop(
@@ -40,14 +46,28 @@ export function TempadClockLoader({
       Animated.sequence([
         Animated.timing(floatAnim, {
           toValue: -5,
-          duration: 900,
+          duration: 950,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(floatAnim, {
           toValue: 0,
-          duration: 900,
+          duration: 950,
           easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0.55,
+          duration: 700,
           useNativeDriver: true,
         }),
       ])
@@ -56,13 +76,15 @@ export function TempadClockLoader({
     minuteLoop.start();
     hourLoop.start();
     floatLoop.start();
+    pulseLoop.start();
 
     return () => {
       minuteLoop.stop();
       hourLoop.stop();
       floatLoop.stop();
+      pulseLoop.stop();
     };
-  }, [floatAnim, hourSpin, minuteSpin]);
+  }, [floatAnim, hourSpin, minuteSpin, pulseAnim]);
 
   const minuteRotate = minuteSpin.interpolate({
     inputRange: [0, 1],
@@ -74,204 +96,237 @@ export function TempadClockLoader({
     outputRange: ['0deg', '360deg'],
   });
 
-  const size = compact ? 76 : 108;
-
   return (
-    <View style={[styles.container, compact && styles.containerCompact]}>
-      <View style={styles.speechBubble}>
-        <Text style={styles.speechText}>{greeting}</Text>
+    <View style={styles.card}>
+      {/* Inverted phosphor banner like "LET'S SEE WHAT YA KNOW?" */}
+      <View style={styles.banner}>
+        <Text style={styles.bannerText}>{greeting}</Text>
       </View>
 
       <Animated.View
         style={[
-          styles.clockBody,
-          {
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-            transform: [{ translateY: floatAnim }],
-          },
+          styles.mascotWrap,
+          { transform: [{ translateY: floatAnim }] },
         ]}
       >
-        {TICK_ANGLES.map((deg) => (
-          <View
-            key={deg}
-            style={[
-              styles.tickWrap,
-              {
-                transform: [{ rotate: `${deg}deg` }],
-              },
-            ]}
-          >
-            <View style={styles.tickMark} />
-          </View>
-        ))}
+        {/* Vector retro cartoon clock dial + arms/legs */}
+        <Svg width={136} height={136} viewBox="0 0 136 136">
+          {/* Outer CRT halo */}
+          <Circle
+            cx="68"
+            cy="64"
+            r="52"
+            fill="rgba(255, 160, 36, 0.08)"
+            stroke="rgba(255, 160, 36, 0.35)"
+            strokeWidth="1"
+            strokeDasharray="4 3"
+          />
 
-        {/* Eyes */}
-        <View style={[styles.eyesRow, compact && styles.eyesRowCompact]}>
-          <View style={styles.eye} />
-          <View style={styles.eye} />
-        </View>
+          {/* Retro waving arms */}
+          <Path
+            d="M 22 66 Q 10 54, 14 42"
+            fill="none"
+            stroke={COLORS.accent}
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+          <Circle cx="14" cy="40" r="4.5" fill={COLORS.textPrimary} />
+          <Path
+            d="M 114 66 Q 126 56, 122 44"
+            fill="none"
+            stroke={COLORS.accent}
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+          <Circle cx="122" cy="42" r="4.5" fill={COLORS.textPrimary} />
 
-        {/* Animated Clock Hands */}
+          {/* Retro boots/legs */}
+          <Path
+            d="M 55 106 L 52 124 L 44 124"
+            fill="none"
+            stroke={COLORS.accent}
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Path
+            d="M 81 106 L 84 124 L 92 124"
+            fill="none"
+            stroke={COLORS.accent}
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          {/* Main clock body */}
+          <Circle
+            cx="68"
+            cy="64"
+            r="44"
+            fill="#1D1006"
+            stroke={COLORS.accent}
+            strokeWidth="3.5"
+          />
+          <Circle
+            cx="68"
+            cy="64"
+            r="38"
+            fill="none"
+            stroke={COLORS.borderLight}
+            strokeWidth="1"
+          />
+
+          {/* 12 dial ticks */}
+          {TICK_ANGLES.map((deg) => {
+            const rad = (deg * Math.PI) / 180;
+            const x1 = 68 + Math.sin(rad) * 34;
+            const y1 = 64 - Math.cos(rad) * 34;
+            const x2 = 68 + Math.sin(rad) * 39;
+            const y2 = 64 - Math.cos(rad) * 39;
+            return (
+              <Line
+                key={deg}
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke={deg % 90 === 0 ? COLORS.textPrimary : COLORS.accent}
+                strokeWidth={deg % 90 === 0 ? '2.2' : '1.4'}
+              />
+            );
+          })}
+
+          {/* Vintage pie-cut eyes */}
+          <Ellipse cx="54" cy="52" rx="6" ry="9" fill={COLORS.textPrimary} />
+          <Ellipse cx="82" cy="52" rx="6" ry="9" fill={COLORS.textPrimary} />
+          <Path d="M 55 48 L 60 52 L 55 55 Z" fill="#1D1006" />
+          <Path d="M 83 48 L 88 52 L 83 55 Z" fill="#1D1006" />
+
+          {/* Smile */}
+          <Path
+            d="M 52 74 Q 68 88, 84 74"
+            fill="none"
+            stroke={COLORS.accent}
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
+          <Rect x="49" y="72" width="4" height="2" fill={COLORS.accent} />
+          <Rect x="83" y="72" width="4" height="2" fill={COLORS.accent} />
+        </Svg>
+
+        {/* Animated rotating hands overlaid directly on clock center (68, 64) */}
         <Animated.View
           style={[
-            styles.handContainer,
+            styles.handsPivot,
             { transform: [{ rotate: hourRotate }] },
           ]}
         >
-          <View style={[styles.hourHand, compact && styles.hourHandCompact]} />
+          <View style={styles.hourHand} />
         </Animated.View>
-
         <Animated.View
           style={[
-            styles.handContainer,
+            styles.handsPivot,
             { transform: [{ rotate: minuteRotate }] },
           ]}
         >
-          <View style={[styles.minuteHand, compact && styles.minuteHandCompact]} />
+          <View style={styles.minuteHand} />
         </Animated.View>
-
         <View style={styles.centerPin} />
-
-        {/* Friendly Smile */}
-        <View style={[styles.smile, compact && styles.smileCompact]} />
       </Animated.View>
 
-      <Text style={styles.messageText}>{message}</Text>
-      <Text style={styles.footerTag}>TVA // CHRONO-ATTENDANCE UNIT</Text>
+      <Animated.Text style={[styles.messageText, { opacity: pulseAnim }]}>
+        {message}
+      </Animated.Text>
+      <Text style={styles.footerTag}>AGENT CLOCK // TVA TEMPAD</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
+  card: {
+    width: '100%',
+    maxWidth: 320,
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: COLORS.borderBright,
-    borderRadius: 12,
+    borderRadius: 10,
+    overflow: 'hidden',
+    alignItems: 'center',
+    paddingBottom: 16,
   },
-  containerCompact: {
-    padding: 14,
-  },
-  speechBubble: {
+  banner: {
+    width: '100%',
     backgroundColor: COLORS.accent,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 6,
-    marginBottom: 12,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.textPrimary,
   },
-  speechText: {
+  bannerText: {
     color: COLORS.bg,
     fontFamily: MONO_FONT,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1.2,
+    fontSize: 13,
+    fontWeight: '900',
+    letterSpacing: 1.5,
   },
-  clockBody: {
-    backgroundColor: '#1E1106',
-    borderWidth: 3,
-    borderColor: COLORS.accent,
+  mascotWrap: {
+    width: 136,
+    height: 136,
+    marginTop: 8,
+    position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
   },
-  tickWrap: {
+  handsPivot: {
     position: 'absolute',
-    top: 4,
-    bottom: 4,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-  },
-  tickMark: {
-    width: 2,
-    height: 6,
-    backgroundColor: COLORS.borderLight,
-  },
-  eyesRow: {
-    position: 'absolute',
-    top: 26,
-    flexDirection: 'row',
-    gap: 18,
-  },
-  eyesRowCompact: {
-    top: 18,
-    gap: 12,
-  },
-  eye: {
-    width: 7,
-    height: 9,
-    borderRadius: 4,
-    backgroundColor: COLORS.textPrimary,
-  },
-  handContainer: {
-    position: 'absolute',
-    width: '100%',
-    height: '100%',
+    top: 20,
+    left: 24,
+    width: 88,
+    height: 88,
     alignItems: 'center',
     justifyContent: 'center',
   },
   hourHand: {
     width: 3,
-    height: 24,
-    backgroundColor: COLORS.accent,
+    height: 20,
+    backgroundColor: COLORS.tvaOrange,
     borderRadius: 2,
-    marginBottom: 24,
-  },
-  hourHandCompact: {
-    height: 16,
-    marginBottom: 16,
+    marginBottom: 20,
   },
   minuteHand: {
-    width: 2,
-    height: 34,
+    width: 2.5,
+    height: 30,
     backgroundColor: COLORS.textPrimary,
     borderRadius: 2,
-    marginBottom: 34,
-  },
-  minuteHandCompact: {
-    height: 24,
-    marginBottom: 24,
+    marginBottom: 30,
   },
   centerPin: {
+    position: 'absolute',
+    top: 60,
+    left: 64,
     width: 8,
     height: 8,
     borderRadius: 4,
     backgroundColor: COLORS.accent,
-  },
-  smile: {
-    position: 'absolute',
-    bottom: 22,
-    width: 22,
-    height: 10,
-    borderBottomWidth: 2,
-    borderColor: COLORS.accent,
-    borderBottomLeftRadius: 12,
-    borderBottomRightRadius: 12,
-  },
-  smileCompact: {
-    bottom: 14,
-    width: 16,
-    height: 8,
+    borderWidth: 1,
+    borderColor: COLORS.bg,
   },
   messageText: {
     color: COLORS.textPrimary,
     fontFamily: MONO_FONT,
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    marginTop: 14,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.9,
+    marginTop: 4,
     textAlign: 'center',
+    paddingHorizontal: 14,
   },
   footerTag: {
     color: COLORS.textMuted,
     fontFamily: MONO_FONT,
-    fontSize: 10,
-    letterSpacing: 1,
+    fontSize: 9,
+    letterSpacing: 1.1,
     marginTop: 4,
   },
 });

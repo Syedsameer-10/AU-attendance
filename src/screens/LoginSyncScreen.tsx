@@ -273,9 +273,9 @@ export function LoginSyncScreen({
             onPress={startSync}
           >
             {syncing ? (
-              <ActivityIndicator color={COLORS.bg} size="small" />
+              <ActivityIndicator color={COLORS.safe} size="small" />
             ) : (
-              <Text style={styles.syncBtnText}>SYNC ATTENDANCE</Text>
+              <Text style={styles.syncBtnText}>[ SYNC ATTENDANCE ]</Text>
             )}
           </Pressable>
 
@@ -284,7 +284,7 @@ export function LoginSyncScreen({
             disabled={syncing}
             onPress={() => webViewRef.current?.reload()}
           >
-            <Text style={styles.reloadBtnText}>Reload</Text>
+            <Text style={styles.reloadBtnText}>RELOAD</Text>
           </Pressable>
         </View>
 
@@ -357,9 +357,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
   },
   controlPanel: {
-    padding: 12,
+    padding: 10,
+    backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: COLORS.borderLight,
     gap: 8,
   },
   authRow: {
@@ -379,8 +380,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.warning,
   },
   authText: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
+    color: COLORS.textPrimary,
+    fontFamily: MONO_FONT,
+    fontSize: 10,
     flex: 1,
   },
   semRow: {
@@ -389,21 +391,26 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   semChip: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 5,
-    borderRadius: 6,
+    borderRadius: 4,
     backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
   },
   semChipActive: {
-    backgroundColor: COLORS.accentDark,
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.textPrimary,
   },
   semChipText: {
     color: COLORS.textSecondary,
-    fontSize: 11,
-    fontWeight: '600',
+    fontFamily: MONO_FONT,
+    fontSize: 10,
+    fontWeight: '700',
   },
   semChipTextActive: {
-    color: COLORS.textPrimary,
+    color: COLORS.bg,
+    fontWeight: '900',
   },
   buttonRow: {
     flexDirection: 'row',
@@ -411,41 +418,47 @@ const styles = StyleSheet.create({
   },
   syncBtn: {
     flex: 1,
-    backgroundColor: COLORS.accent,
-    paddingVertical: 11,
-    borderRadius: 10,
+    backgroundColor: COLORS.safeBg,
+    borderWidth: 1.5,
+    borderColor: COLORS.safe,
+    paddingVertical: 10,
+    borderRadius: 4,
     alignItems: 'center',
   },
   disabledBtn: {
     opacity: 0.65,
   },
   syncBtnText: {
-    color: COLORS.bg,
+    color: COLORS.safe,
     fontFamily: MONO_FONT,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '800',
-    letterSpacing: 0.6,
+    letterSpacing: 0.8,
   },
   reloadBtn: {
     backgroundColor: COLORS.surfaceElevated,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.borderBright,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 4,
     justifyContent: 'center',
   },
   reloadBtnText: {
-    color: COLORS.textPrimary,
-    fontSize: 12,
-    fontWeight: '600',
+    color: COLORS.accent,
+    fontFamily: MONO_FONT,
+    fontSize: 11,
+    fontWeight: '800',
   },
   progressText: {
     color: COLORS.accent,
-    fontSize: 12,
-    fontWeight: '600',
+    fontFamily: MONO_FONT,
+    fontSize: 11,
+    fontWeight: '700',
   },
   banner: {
-    padding: 10,
-    borderRadius: 8,
+    padding: 9,
+    borderRadius: 4,
     borderWidth: 1,
   },
   bannerError: {
@@ -462,11 +475,13 @@ const styles = StyleSheet.create({
   },
   bannerText: {
     color: COLORS.textPrimary,
-    fontSize: 12,
+    fontFamily: MONO_FONT,
+    fontSize: 11,
   },
   urlText: {
     color: COLORS.textMuted,
-    fontSize: 11,
+    fontFamily: MONO_FONT,
+    fontSize: 10,
   },
   webViewBox: {
     flex: 1,

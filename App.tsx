@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Pressable,
+  Platform,
   SafeAreaView,
+  StatusBar as NativeStatusBar,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { TempadClockLoader } from './src/components/TempadClockLoader';
+import { ShellTabKey, TvaShell } from './src/components/TvaShell';
 import {
   getAttendanceRecordsBySubject,
   getPreference,
@@ -26,9 +27,7 @@ import { LoginSyncScreen } from './src/screens/LoginSyncScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SubjectDetailScreen } from './src/screens/SubjectDetailScreen';
 import { getSessionStatus } from './src/storage/secureSession';
-import { COLORS, MONO_FONT } from './src/theme/tokens';
-
-type TabKey = 'dashboard' | 'login-sync' | 'settings';
+import { COLORS } from './src/theme/tokens';
 
 const SELECTED_SESSION_PREF = 'selected_session_id';
 
@@ -36,7 +35,7 @@ configureNotificationBehavior();
 
 export default function App() {
   const [ready, setReady] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
+  const [activeTab, setActiveTab] = useState<ShellTabKey>('dashboard');
   const [semesters, setSemesters] = useState<StoredSemester[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
     null
@@ -150,41 +149,39 @@ export default function App() {
 
   if (!ready) {
     return (
-      <SafeAreaView style={styles.loadingContainer}>
+      <SafeAreaView style={styles.root}>
         <StatusBar style="light" />
-        <TempadClockLoader
-          greeting="HOWDY!"
-          message="INITIALIZING TEMPAD DATABASE..."
-        />
+        <TvaShell activeTab="detail" statusText="BOOT">
+          <View style={styles.loadingCenter}>
+            <TempadClockLoader
+              greeting="HOWDY!"
+              message="INITIALIZING TEMPAD DATABASE..."
+            />
+          </View>
+        </TvaShell>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.root}>
       <StatusBar style="light" />
-
-      {selectedSubject ? (
-        <SubjectDetailScreen
-          subject={selectedSubject}
-          records={selectedRecords}
-          onBack={() => setSelectedSubject(null)}
-        />
-      ) : (
-        <>
-          <View style={styles.header}>
-            <View style={styles.headerBrand}>
-              <View style={styles.tvaBadge}>
-                <Text style={styles.tvaBadgeText}>TVA</Text>
-              </View>
-              <Text style={styles.headerTitle}>TEMPAD // AU</Text>
-            </View>
-            <Text style={styles.headerSubtitle}>
-              {authenticatedToday ? 'TIMELINE SYNCED' : 'OFFLINE CACHE'}
-            </Text>
-          </View>
-
-          <View style={styles.body}>
+      <TvaShell
+        activeTab={selectedSubject ? 'detail' : activeTab}
+        statusText={authenticatedToday ? 'SYNCED' : 'CACHED'}
+        onSelectTab={(tab) => {
+          setSelectedSubject(null);
+          setActiveTab(tab);
+        }}
+      >
+        {selectedSubject ? (
+          <SubjectDetailScreen
+            subject={selectedSubject}
+            records={selectedRecords}
+            onBack={() => setSelectedSubject(null)}
+          />
+        ) : (
+          <>
             {activeTab === 'dashboard' ? (
               <DashboardScreen
                 semesters={semesters}
@@ -212,132 +209,25 @@ export default function App() {
                 onSessionCleared={handleSessionCleared}
               />
             ) : null}
-          </View>
-
-          <View style={styles.tabBar}>
-            <Pressable
-              style={styles.tabItem}
-              onPress={() => setActiveTab('dashboard')}
-            >
-              <Text
-                style={[
-                  styles.tabText,
-                  activeTab === 'dashboard' && styles.tabTextActive,
-                ]}
-              >
-                Dashboard
-              </Text>
-            </Pressable>
-
-            <Pressable
-              style={styles.tabItem}
-              onPress={() => setActiveTab('login-sync')}
-            >
-              <Text
-                style={[
-                  styles.tabText,
-                  activeTab === 'login-sync' && styles.tabTextActive,
-                ]}
-              >
-                Login & Sync
-              </Text>
-            </Pressable>
-
-            <Pressable
-              style={styles.tabItem}
-              onPress={() => setActiveTab('settings')}
-            >
-              <Text
-                style={[
-                  styles.tabText,
-                  activeTab === 'settings' && styles.tabTextActive,
-                ]}
-              >
-                Settings
-              </Text>
-            </Pressable>
-          </View>
-        </>
-      )}
+          </>
+        )}
+      </TvaShell>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  loadingContainer: {
+  root: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.chassis,
+    paddingTop:
+      Platform.OS === 'android' ? NativeStatusBar.currentHeight ?? 24 : 0,
+  },
+  loadingCenter: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
-  },
-  container: {
-    flex: 1,
+    padding: 20,
     backgroundColor: COLORS.bg,
-  },
-  header: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderLight,
-    backgroundColor: COLORS.surface,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  headerBrand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  tvaBadge: {
-    backgroundColor: COLORS.accent,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  tvaBadgeText: {
-    color: COLORS.bg,
-    fontFamily: MONO_FONT,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  headerTitle: {
-    color: COLORS.textPrimary,
-    fontFamily: MONO_FONT,
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-  },
-  headerSubtitle: {
-    color: COLORS.accent,
-    fontFamily: MONO_FONT,
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  body: {
-    flex: 1,
-  },
-  tabBar: {
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: COLORS.borderLight,
-    backgroundColor: COLORS.surface,
-  },
-  tabItem: {
-    flex: 1,
-    paddingVertical: 13,
-    alignItems: 'center',
-  },
-  tabText: {
-    color: COLORS.textMuted,
-    fontFamily: MONO_FONT,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  tabTextActive: {
-    color: COLORS.accent,
-    fontWeight: '800',
   },
 });

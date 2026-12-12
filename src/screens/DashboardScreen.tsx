@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { SacredTimelineMonitor } from '../components/SacredTimelineMonitor';
 import { StoredSemester, StoredSubject } from '../db/repository';
 import { COLORS, MONO_FONT } from '../theme/tokens';
 import { formatSyncTimestamp } from '../utils/formatters';
@@ -31,25 +32,43 @@ export function DashboardScreen({
     (s) => s.sessionId === selectedSessionId
   );
 
+  const syncedSubjects = subjects.filter((s) => s.lastSyncedAt !== null);
+  const nexusCount = syncedSubjects.filter(
+    (s) => s.attendancePerc < 75
+  ).length;
+
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.topPanel}>
-        <View style={styles.topRow}>
-          <View>
-            <Text style={styles.tvaEyebrow}>TVA // SUBJECT MONITOR</Text>
-            <Text style={styles.heading}>TIMELINE BRANCHES</Text>
-            <Text style={styles.syncTime}>
-              LAST SYNC: {formatSyncTimestamp(activeSemester?.lastSyncedAt ?? null)}
-            </Text>
-          </View>
-          <Pressable style={styles.syncButton} onPress={onGoToSync}>
-            <Text style={styles.syncButtonText}>SYNC</Text>
-          </Pressable>
+      <SacredTimelineMonitor
+        title={
+          activeSemester
+            ? `${activeSemester.academicYear} // ${activeSemester.sessionName}`
+            : 'SACRED TIMELINE // MONITOR'
+        }
+        subtitle={
+          subjects.length === 0
+            ? 'NO DATA'
+            : nexusCount > 0
+            ? `${nexusCount} NEXUS ALERT${nexusCount > 1 ? 'S' : ''}`
+            : `${syncedSubjects.length} ON TIMELINE`
+        }
+        isNexusWarning={nexusCount > 0}
+      />
+
+      <View style={styles.actionStrip}>
+        <View>
+          <Text style={styles.syncLabel}>LAST SNAPSHOT</Text>
+          <Text style={styles.syncTime}>
+            {formatSyncTimestamp(activeSemester?.lastSyncedAt ?? null)}
+          </Text>
         </View>
+        <Pressable style={styles.retroGreenBtn} onPress={onGoToSync}>
+          <Text style={styles.retroGreenBtnText}>[ SYNC PORTAL ]</Text>
+        </Pressable>
       </View>
 
       {semesters.length > 0 ? (
@@ -82,17 +101,31 @@ export function DashboardScreen({
 
       {subjects.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>NO TIMELINE DATA DETECTED</Text>
-          <Text style={styles.emptyDesc}>
-            Open Login & Sync to authenticate on the Anna University portal and
-            load your subject-wise attendance records.
-          </Text>
-          <Pressable style={styles.emptyBtn} onPress={onGoToSync}>
-            <Text style={styles.emptyBtnText}>OPEN LOGIN & SYNC</Text>
-          </Pressable>
+          <View style={styles.emptyBanner}>
+            <Text style={styles.emptyBannerText}>TERMINAL INITIALIZATION</Text>
+          </View>
+          <View style={styles.emptyBody}>
+            <Text style={styles.emptyDesc}>
+              No subject records stored locally. Open PORTAL to authenticate
+              through Anna University and download your attendance timeline.
+            </Text>
+            <Pressable style={styles.retroGreenBtnFull} onPress={onGoToSync}>
+              <Text style={styles.retroGreenBtnText}>BEGIN PORTAL SYNC</Text>
+            </Pressable>
+          </View>
         </View>
       ) : (
         <View style={styles.list}>
+          <View style={styles.tableHeader}>
+            <Text style={[styles.colHeader, { flex: 1 }]}>
+              SUBJECT // BRANCH
+            </Text>
+            <Text style={styles.colHeader}>UNITS</Text>
+            <Text style={[styles.colHeader, { width: 64, textAlign: 'right' }]}>
+              STATUS
+            </Text>
+          </View>
+
           {subjects.map((subj) => {
             const isSafe = subj.attendancePerc >= 75;
             const hasFailed = subj.syncStatus === 'failed';
@@ -114,19 +147,30 @@ export function DashboardScreen({
                       <Text style={styles.courseCode}>{subj.courseCode}</Text>
                       {!neverSynced && !isSafe ? (
                         <View style={styles.nexusBadge}>
-                          <Text style={styles.nexusBadgeText}>NEXUS &lt; 75%</Text>
+                          <Text style={styles.nexusBadgeText}>
+                            NEXUS &lt; 75%
+                          </Text>
                         </View>
                       ) : null}
                       {hasFailed ? (
                         <View style={styles.failedBadge}>
                           <Text style={styles.failedBadgeText}>
-                            {neverSynced ? 'SYNC FAILED' : 'STALE DATA'}
+                            {neverSynced ? 'SYNC FAILED' : 'STALE'}
                           </Text>
                         </View>
                       ) : null}
                     </View>
                     <Text style={styles.courseTitle} numberOfLines={2}>
                       {subj.courseTitle}
+                    </Text>
+                  </View>
+
+                  <View style={styles.unitsBox}>
+                    <Text style={styles.unitsValue}>
+                      {subj.totalPresent}/{subj.totalClasses}
+                    </Text>
+                    <Text style={styles.unitsLabel}>
+                      ABS {subj.totalAbsent}
                     </Text>
                   </View>
 
@@ -156,12 +200,8 @@ export function DashboardScreen({
                 </View>
 
                 <View style={styles.cardFooter}>
-                  <Text style={styles.statText}>
-                    P: <Text style={styles.statStrong}>{subj.totalPresent}</Text>
-                    {'  ·  '}
-                    A: <Text style={styles.statStrong}>{subj.totalAbsent}</Text>
-                    {'  ·  '}
-                    TOTAL: <Text style={styles.statStrong}>{subj.totalClasses}</Text>
+                  <Text style={styles.facultyText} numberOfLines={1}>
+                    {subj.facultyName || 'STAFF UNLISTED'}
                   </Text>
                   <Text style={styles.chevron}>CALENDAR &amp; SIM →</Text>
                 </View>
@@ -180,134 +220,150 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
   },
   content: {
-    padding: 16,
-    paddingBottom: 28,
+    padding: 12,
+    paddingBottom: 24,
   },
-  topPanel: {
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.borderBright,
-    borderRadius: 10,
-    padding: 14,
-    marginBottom: 14,
-  },
-  topRow: {
+  actionStrip: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginTop: 10,
+    marginBottom: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 6,
   },
-  tvaEyebrow: {
-    color: COLORS.accent,
+  syncLabel: {
+    color: COLORS.textMuted,
     fontFamily: MONO_FONT,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.2,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.8,
   },
-  heading: {
+  syncTime: {
     color: COLORS.textPrimary,
     fontFamily: MONO_FONT,
-    fontSize: 19,
+    fontSize: 11,
     fontWeight: '700',
     marginTop: 2,
   },
-  syncTime: {
-    color: COLORS.textSecondary,
+  retroGreenBtn: {
+    backgroundColor: COLORS.safeBg,
+    borderWidth: 1.5,
+    borderColor: COLORS.safe,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 4,
+  },
+  retroGreenBtnFull: {
+    backgroundColor: COLORS.safeBg,
+    borderWidth: 1.5,
+    borderColor: COLORS.safe,
+    paddingVertical: 11,
+    borderRadius: 4,
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  retroGreenBtnText: {
+    color: COLORS.safe,
     fontFamily: MONO_FONT,
     fontSize: 11,
-    marginTop: 4,
-  },
-  syncButton: {
-    backgroundColor: COLORS.accent,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  syncButtonText: {
-    color: COLORS.bg,
-    fontFamily: MONO_FONT,
-    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
   semesterRow: {
     gap: 8,
-    paddingBottom: 14,
+    paddingBottom: 10,
   },
   semChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 4,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
   },
   semChipActive: {
-    backgroundColor: COLORS.accentDark,
-    borderColor: COLORS.accent,
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.textPrimary,
   },
   semChipText: {
     color: COLORS.textSecondary,
     fontFamily: MONO_FONT,
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '800',
   },
   semChipTextActive: {
-    color: COLORS.textPrimary,
+    color: COLORS.bg,
+    fontWeight: '900',
   },
   emptyCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: 10,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: COLORS.borderLight,
-    marginTop: 8,
-  },
-  emptyTitle: {
-    color: COLORS.accent,
-    fontFamily: MONO_FONT,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  emptyDesc: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    lineHeight: 19,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: COLORS.borderBright,
+    overflow: 'hidden',
     marginTop: 6,
   },
-  emptyBtn: {
-    marginTop: 14,
+  emptyBanner: {
     backgroundColor: COLORS.accent,
-    paddingVertical: 11,
-    borderRadius: 8,
-    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
   },
-  emptyBtnText: {
+  emptyBannerText: {
     color: COLORS.bg,
     fontFamily: MONO_FONT,
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  emptyBody: {
+    padding: 16,
+  },
+  emptyDesc: {
+    color: COLORS.textPrimary,
+    fontFamily: MONO_FONT,
+    fontSize: 12,
+    lineHeight: 18,
   },
   list: {
-    gap: 10,
+    gap: 8,
+  },
+  tableHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingBottom: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderLight,
+  },
+  colHeader: {
+    color: COLORS.textMuted,
+    fontFamily: MONO_FONT,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.9,
   },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: 10,
-    padding: 14,
+    borderRadius: 6,
+    padding: 11,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
   },
   cardNexus: {
-    borderColor: '#991B1B',
+    borderColor: COLORS.danger,
   },
   cardFailed: {
     borderColor: COLORS.warning,
   },
   cardHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 12,
+    alignItems: 'center',
+    gap: 8,
   },
   cardTitleWrap: {
     flex: 1,
@@ -321,56 +377,74 @@ const styles = StyleSheet.create({
   courseCode: {
     color: COLORS.accent,
     fontFamily: MONO_FONT,
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
   },
   nexusBadge: {
     backgroundColor: COLORS.dangerBg,
     borderWidth: 1,
-    borderColor: '#7F1D1D',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    borderColor: COLORS.danger,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 3,
   },
   nexusBadgeText: {
     color: COLORS.danger,
     fontFamily: MONO_FONT,
-    fontSize: 9,
-    fontWeight: '700',
+    fontSize: 8,
+    fontWeight: '800',
   },
   failedBadge: {
     backgroundColor: COLORS.warningBg,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: COLORS.warning,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 3,
   },
   failedBadgeText: {
     color: COLORS.warning,
     fontFamily: MONO_FONT,
-    fontSize: 9,
-    fontWeight: '700',
+    fontSize: 8,
+    fontWeight: '800',
   },
   courseTitle: {
     color: COLORS.textPrimary,
-    fontSize: 15,
-    fontWeight: '600',
-    marginTop: 4,
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 3,
+  },
+  unitsBox: {
+    alignItems: 'flex-end',
+    paddingRight: 4,
+  },
+  unitsValue: {
+    color: COLORS.textPrimary,
+    fontFamily: MONO_FONT,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  unitsLabel: {
+    color: COLORS.textMuted,
+    fontFamily: MONO_FONT,
+    fontSize: 9,
+    fontWeight: '700',
   },
   percPill: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 6,
-    borderRadius: 6,
-    borderWidth: 1,
-    minWidth: 62,
+    borderRadius: 4,
+    borderWidth: 1.2,
+    minWidth: 56,
     alignItems: 'center',
   },
   percPillSafe: {
     backgroundColor: COLORS.safeBg,
-    borderColor: '#1B5E3A',
+    borderColor: COLORS.safe,
   },
   percPillDanger: {
     backgroundColor: COLORS.dangerBg,
-    borderColor: '#7F1D1D',
+    borderColor: COLORS.danger,
   },
   percPillNeutral: {
     backgroundColor: COLORS.surfaceElevated,
@@ -378,8 +452,8 @@ const styles = StyleSheet.create({
   },
   percText: {
     fontFamily: MONO_FONT,
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '800',
   },
   safeText: {
     color: COLORS.safe,
@@ -391,27 +465,25 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   cardFooter: {
-    marginTop: 12,
-    paddingTop: 10,
+    marginTop: 8,
+    paddingTop: 7,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: 'rgba(68, 38, 14, 0.5)',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
-  statText: {
+  facultyText: {
     color: COLORS.textSecondary,
     fontFamily: MONO_FONT,
-    fontSize: 11,
-  },
-  statStrong: {
-    color: COLORS.textPrimary,
-    fontWeight: '700',
+    fontSize: 10,
+    flex: 1,
   },
   chevron: {
     color: COLORS.accent,
     fontFamily: MONO_FONT,
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '800',
   },
 });
