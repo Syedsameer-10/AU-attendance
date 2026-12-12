@@ -169,6 +169,7 @@ export default function App() {
       <TvaShell
         activeTab={selectedSubject ? 'detail' : activeTab}
         statusText={authenticatedToday ? 'SYNCED' : 'CACHED'}
+        disableScanlines={!selectedSubject && activeTab === 'login-sync'}
         onSelectTab={(tab) => {
           setSelectedSubject(null);
           setActiveTab(tab);

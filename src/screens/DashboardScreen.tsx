@@ -6,7 +6,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SacredTimelineMonitor } from '../components/SacredTimelineMonitor';
 import { StoredSemester, StoredSubject } from '../db/repository';
 import { COLORS, MONO_FONT } from '../theme/tokens';
 import { formatSyncTimestamp } from '../utils/formatters';
@@ -43,32 +42,38 @@ export function DashboardScreen({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <SacredTimelineMonitor
-        title={
-          activeSemester
-            ? `${activeSemester.academicYear} // ${activeSemester.sessionName}`
-            : 'SACRED TIMELINE // MONITOR'
-        }
-        subtitle={
-          subjects.length === 0
-            ? 'NO DATA'
-            : nexusCount > 0
-            ? `${nexusCount} NEXUS ALERT${nexusCount > 1 ? 'S' : ''}`
-            : `${syncedSubjects.length} ON TIMELINE`
-        }
-        isNexusWarning={nexusCount > 0}
-      />
-
-      <View style={styles.actionStrip}>
-        <View>
-          <Text style={styles.syncLabel}>LAST SNAPSHOT</Text>
-          <Text style={styles.syncTime}>
-            {formatSyncTimestamp(activeSemester?.lastSyncedAt ?? null)}
+      <View style={styles.bannerCard}>
+        <View style={styles.bannerTop}>
+          <Text style={styles.bannerEyebrow}>
+            {activeSemester
+              ? `${activeSemester.academicYear} // ${activeSemester.sessionName}`
+              : 'SUBJECT MONITOR'}
+          </Text>
+          <Text
+            style={[
+              styles.bannerStatus,
+              nexusCount > 0 ? styles.dangerText : styles.safeText,
+            ]}
+          >
+            {subjects.length === 0
+              ? 'NO DATA'
+              : nexusCount > 0
+              ? `${nexusCount} BELOW 75%`
+              : `${syncedSubjects.length} SUBJECTS SAFE`}
           </Text>
         </View>
-        <Pressable style={styles.retroGreenBtn} onPress={onGoToSync}>
-          <Text style={styles.retroGreenBtnText}>[ SYNC PORTAL ]</Text>
-        </Pressable>
+
+        <View style={styles.actionStrip}>
+          <View>
+            <Text style={styles.syncLabel}>LAST SNAPSHOT</Text>
+            <Text style={styles.syncTime}>
+              {formatSyncTimestamp(activeSemester?.lastSyncedAt ?? null)}
+            </Text>
+          </View>
+          <Pressable style={styles.retroGreenBtn} onPress={onGoToSync}>
+            <Text style={styles.retroGreenBtnText}>[ SYNC PORTAL ]</Text>
+          </Pressable>
+        </View>
       </View>
 
       {semesters.length > 0 ? (
@@ -107,7 +112,7 @@ export function DashboardScreen({
           <View style={styles.emptyBody}>
             <Text style={styles.emptyDesc}>
               No subject records stored locally. Open PORTAL to authenticate
-              through Anna University and download your attendance timeline.
+              through Anna University and download your attendance records.
             </Text>
             <Pressable style={styles.retroGreenBtnFull} onPress={onGoToSync}>
               <Text style={styles.retroGreenBtnText}>BEGIN PORTAL SYNC</Text>
@@ -118,7 +123,7 @@ export function DashboardScreen({
         <View style={styles.list}>
           <View style={styles.tableHeader}>
             <Text style={[styles.colHeader, { flex: 1 }]}>
-              SUBJECT // BRANCH
+              SUBJECT // COURSE
             </Text>
             <Text style={styles.colHeader}>UNITS</Text>
             <Text style={[styles.colHeader, { width: 64, textAlign: 'right' }]}>
@@ -148,7 +153,7 @@ export function DashboardScreen({
                       {!neverSynced && !isSafe ? (
                         <View style={styles.nexusBadge}>
                           <Text style={styles.nexusBadgeText}>
-                            NEXUS &lt; 75%
+                            BELOW 75%
                           </Text>
                         </View>
                       ) : null}
@@ -223,18 +228,42 @@ const styles = StyleSheet.create({
     padding: 12,
     paddingBottom: 24,
   },
+  bannerCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderBright,
+    borderRadius: 8,
+    overflow: 'hidden',
+    marginBottom: 10,
+  },
+  bannerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: COLORS.tvaOrangeDark,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.tvaOrange,
+  },
+  bannerEyebrow: {
+    color: COLORS.textPrimary,
+    fontFamily: MONO_FONT,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.9,
+  },
+  bannerStatus: {
+    fontFamily: MONO_FONT,
+    fontSize: 10,
+    fontWeight: '800',
+  },
   actionStrip: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 10,
-    marginBottom: 10,
     paddingHorizontal: 10,
-    paddingVertical: 8,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 6,
+    paddingVertical: 10,
   },
   syncLabel: {
     color: COLORS.textMuted,

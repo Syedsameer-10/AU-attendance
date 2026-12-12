@@ -7,7 +7,6 @@ import {
   View,
 } from 'react-native';
 import { AttendanceCalendar } from '../components/AttendanceCalendar';
-import { SacredTimelineMonitor } from '../components/SacredTimelineMonitor';
 import { StoredSubject } from '../db/repository';
 import { NormalizedAttendanceRecord } from '../portal/types';
 import {
@@ -52,18 +51,26 @@ export function SubjectDetailScreen({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* Sacred Timeline Monitor showing current branch + 4 What-If curves */}
-        <SacredTimelineMonitor
-          title={`SUBJECT FILE // ${subject.courseCode}`}
-          subtitle={
-            isSafe ? 'ON TIMELINE (≥ 75%)' : 'WARNING! NEXUS EVENT (< 75%)'
-          }
-          isNexusWarning={!isSafe}
-          attendancePerc={subject.attendancePerc}
-          predictedPercs={predictions.map((p) => p.predictedPercentage)}
-        />
-
         <View style={styles.titleBlock}>
+          <View style={styles.heroTopRow}>
+            <Text style={styles.heroLabel}>SUBJECT FILE</Text>
+            <View
+              style={[
+                styles.statusBadge,
+                isSafe ? styles.statusSafe : styles.statusDanger,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statusBadgeText,
+                  isSafe ? styles.safeText : styles.dangerText,
+                ]}
+              >
+                {isSafe ? 'SAFE (≥ 75%)' : 'WARNING! BELOW 75%'}
+              </Text>
+            </View>
+          </View>
+
           <Text style={styles.title}>{subject.courseTitle}</Text>
           {subject.facultyName ? (
             <Text style={styles.faculty}>HANDLER: {subject.facultyName}</Text>
@@ -121,16 +128,14 @@ export function SubjectDetailScreen({
           </View>
         </View>
 
-        {/* Retro CRT Calendar Matrix */}
         <View style={styles.sectionGap}>
           <AttendanceCalendar records={records} />
         </View>
 
-        {/* Retro CRT Branch Simulator */}
         <View style={styles.simFrame}>
           <View style={styles.simBanner}>
             <Text style={styles.simBannerText}>
-              BRANCH SIMULATOR // WHAT-IF (READ-ONLY)
+              WHAT-IF SIMULATOR (READ-ONLY)
             </Text>
           </View>
 
@@ -168,7 +173,7 @@ export function SubjectDetailScreen({
                       p.isAboveThreshold ? styles.safeText : styles.dangerText,
                     ]}
                   >
-                    {p.isAboveThreshold ? 'SAFE ≥ 75%' : 'NEXUS < 75%'}
+                    {p.isAboveThreshold ? 'SAFE ≥ 75%' : 'BELOW < 75%'}
                   </Text>
                 </View>
               </View>
@@ -228,12 +233,45 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
   },
   titleBlock: {
-    marginTop: 10,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
-    borderRadius: 6,
+    borderColor: COLORS.borderBright,
+    borderRadius: 8,
     padding: 12,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 8,
+  },
+  heroLabel: {
+    color: COLORS.textMuted,
+    fontFamily: MONO_FONT,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  statusBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 4,
+    borderWidth: 1,
+  },
+  statusSafe: {
+    backgroundColor: COLORS.safeBg,
+    borderColor: COLORS.safe,
+  },
+  statusDanger: {
+    backgroundColor: COLORS.dangerBg,
+    borderColor: COLORS.danger,
+  },
+  statusBadgeText: {
+    fontFamily: MONO_FONT,
+    fontSize: 9,
+    fontWeight: '800',
   },
   title: {
     color: COLORS.textPrimary,

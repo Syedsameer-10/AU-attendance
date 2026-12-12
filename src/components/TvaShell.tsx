@@ -8,6 +8,7 @@ export type ShellTabKey = 'dashboard' | 'login-sync' | 'settings';
 interface TvaShellProps {
   activeTab: ShellTabKey | 'detail';
   statusText: string;
+  disableScanlines?: boolean;
   onSelectTab?: (tab: ShellTabKey) => void;
   children: React.ReactNode;
 }
@@ -77,6 +78,7 @@ const MENU_ITEMS: Array<{ key: ShellTabKey; label: string }> = [
 export function TvaShell({
   activeTab,
   statusText,
+  disableScanlines = false,
   onSelectTab,
   children,
 }: TvaShellProps) {
@@ -100,7 +102,7 @@ export function TvaShell({
         <View style={styles.crtInnerGlass}>
           <View style={styles.crtScreen}>
             {children}
-            <CrtGlassOverlay />
+            {!disableScanlines ? <CrtGlassOverlay /> : null}
           </View>
 
           {/* Bottom Classic Terminal Command Bar (FILE EDIT VIEW style) */}
