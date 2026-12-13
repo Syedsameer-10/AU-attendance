@@ -75,7 +75,44 @@ type SyncMessage =
       type: 'SYNC_FATAL_ERROR';
       code: string;
       message: string;
+    }
+  | {
+      type: 'PORTAL_AUTHENTICATED';
     };
+
+const WATCH_LOGIN_COMPLETION_SCRIPT = `
+  (function() {
+    if (window.__auLoginWatcherAttached) return;
+    window.__auLoginWatcherAttached = true;
+
+    const notifyAuth = () => {
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'PORTAL_AUTHENTICATED' }));
+      }
+    };
+
+    const isLoginVisible = () => {
+      return Boolean(document.getElementById('loginForm') || document.getElementById('inLoginBtnId'));
+    };
+
+    if (!isLoginVisible()) {
+      notifyAuth();
+      return;
+    }
+
+    const observer = new MutationObserver(() => {
+      if (!isLoginVisible()) {
+        observer.disconnect();
+        notifyAuth();
+      }
+    });
+
+    if (document.body) {
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+  })();
+  true;
+`;
 
 interface LoginSyncScreenProps {
   semesters: StoredSemester[];
@@ -94,6 +131,18 @@ function isLoginLandingUrl(url: string): boolean {
   }
 }
 
+function isAuthenticatedPortalUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.hostname.endsWith('auegov.ac.in') &&
+      !isLoginLandingUrl(url)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function LoginSyncScreen({
   semesters,
   selectedSessionId,
@@ -104,6 +153,9 @@ export function LoginSyncScreen({
   const webViewRef = useRef<WebViewHandle>(null);
   const webViewLoadedRef = useRef<boolean>(false);
   const pendingAutoSyncRef = useRef<boolean>(false);
+  const waitingForPostLoginLoadRef = useRef<boolean>(false);
+  const hasAutoSyncedRef = useRef<boolean>(false);
+  const initialProbeDoneRef = useRef<boolean>(false);
   const lastHandledAutoSyncIdRef = useRef<number>(0);
   const latestUrlRef = useRef<string>(PORTAL_BASE_URL);
 
@@ -133,7 +185,9 @@ export function LoginSyncScreen({
     ) {
       lastHandledAutoSyncIdRef.current = autoSyncRequestId;
       pendingAutoSyncRef.current = true;
+      initialProbeDoneRef.current = false;
       if (webViewLoadedRef.current && !syncing) {
+        initialProbeDoneRef.current = true;
         startSync();
       }
     }
@@ -144,6 +198,15 @@ export function LoginSyncScreen({
     try {
       msg = JSON.parse(event.nativeEvent.data);
     } catch {
+      return;
+    }
+
+    if (msg.type === 'PORTAL_AUTHENTICATED') {
+      if (!hasAutoSyncedRef.current && !syncing) {
+        hasAutoSyncedRef.current = true;
+        pendingAutoSyncRef.current = false;
+        startSync();
+      }
       return;
     }
 
@@ -203,7 +266,9 @@ export function LoginSyncScreen({
     if (msg.type === 'SYNC_FATAL_ERROR') {
       setSyncing(false);
       setProgressText(null);
+      waitingForPostLoginLoadRef.current = false;
       if (msg.code === 'AUTH_REQUIRED') {
+        hasAutoSyncedRef.current = false;
         await clearAuthenticatedSession();
         if (pendingAutoSyncRef.current) {
           setStatusBanner({
@@ -236,8 +301,8 @@ export function LoginSyncScreen({
           />
           <Text style={styles.authText}>
             {authenticatedToday
-              ? 'Authenticated today · Ready to sync'
-              : 'Sign in on the portal below (including CAPTCHA), then tap Sync'}
+              ? 'Authenticated today · Sign in or tap Sync'
+              : 'Sign in below (including CAPTCHA) · Sync starts automatically'}
           </Text>
         </View>
 
@@ -319,16 +384,42 @@ export function LoginSyncScreen({
           onNavigationStateChange={(nav: WebViewNavigation) => {
             latestUrlRef.current = nav.url;
             setCurrentUrl(nav.url);
+            if (isAuthenticatedPortalUrl(nav.url) && !hasAutoSyncedRef.current) {
+              waitingForPostLoginLoadRef.current = true;
+              setSyncing(true);
+              setProgressText('Authenticated! Syncing attendance...');
+            }
           }}
           onLoadEnd={() => {
             webViewLoadedRef.current = true;
+            if (waitingForPostLoginLoadRef.current) {
+              waitingForPostLoginLoadRef.current = false;
+              hasAutoSyncedRef.current = true;
+              pendingAutoSyncRef.current = false;
+              startSync();
+              return;
+            }
             if (pendingAutoSyncRef.current && !syncing) {
-              if (!isLoginLandingUrl(latestUrlRef.current)) {
+              if (isAuthenticatedPortalUrl(latestUrlRef.current)) {
+                hasAutoSyncedRef.current = true;
                 pendingAutoSyncRef.current = false;
                 startSync();
-              } else if (autoSyncRequestId > 0) {
-                startSync();
+                return;
               }
+              if (autoSyncRequestId > 0 && !initialProbeDoneRef.current) {
+                initialProbeDoneRef.current = true;
+                startSync();
+                return;
+              }
+            }
+            if (
+              isLoginLandingUrl(latestUrlRef.current) &&
+              !hasAutoSyncedRef.current &&
+              !syncing
+            ) {
+              webViewRef.current?.injectJavaScript(
+                WATCH_LOGIN_COMPLETION_SCRIPT
+              );
             }
           }}
           onMessage={handleMessage}
@@ -493,7 +584,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(9, 6, 4, 0.9)',
+    backgroundColor: COLORS.bg,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
